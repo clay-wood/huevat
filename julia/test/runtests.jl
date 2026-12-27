@@ -35,6 +35,26 @@ end
     @test_throws ArgumentError Huevat.load(path)
 end
 
+@testset "centered limits" begin
+    balance = huevat(:balance)
+    for (limits, center) in (((-2, 8), 0), ((-8, 2), 0), ([-0.37, 5.21], 0), ((270.0, 310.0), 273.15), ((-1, 99), 0), ((-3, 3), 0))
+        lo, hi = limits
+        map = centered(:balance, limits; center)
+        at(value) = map[(value - lo) / (hi - lo)]
+        @test gap(at(center), balance[0.5]) < 2e-3
+        @test balance[0.5] in map.colors
+        @test map.colors[1] == balance.colors[1] && map.colors[end] == balance.colors[end]
+        @test gap(at((lo + center) / 2), balance[0.25]) < 5e-3
+        @test gap(at((center + hi) / 2), balance[0.75]) < 5e-3
+    end
+    @test centered("balance-r", (-2, 8)).colors[1] == balance.colors[end]
+    @test centered(ColorScheme([RGB(0.0, 0, 0), RGB(1.0, 1, 1), RGB(1.0, 0, 0)]), (-1, 3))[0.25] == RGB(1.0, 1, 1)
+    for (name, limits) in ((:balance, (0, 8)), (:balance, (8, -2)), (:balance, (-2, Inf)), (:balance, (NaN, 8)),
+                           (:balance, (-1e-6, 8)), (:ember, (-2, 8)), (:phase, (-2, 8)))
+        @test_throws ArgumentError centered(name, limits)
+    end
+end
+
 @testset "wrapphase" begin
     @test wrapphase(3pi / 2) ≈ -pi / 2
     @test wrapphase(-7pi) ≈ -pi

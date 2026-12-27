@@ -281,6 +281,17 @@ heatmap(x, y, anomaly; color=cgrad(huevat(:balance_deep)), clims=(-8, 8),
 
 ![The warm and cold patches drawn with Plots.jl](https://raw.githubusercontent.com/clay-wood/huevat/main/docs/images/example-plots.png)
 
+If your limits are not the same size on both sides, `centered` moves the gray to zero:
+
+```julia
+limits = (-3, 8)
+heatmap(x, y, anomaly; colormap=centered(:balance_deep, limits), colorrange=limits)           # Makie.jl
+heatmap(x, y, anomaly; color=cgrad(centered(:balance_deep, limits)), clims=limits)            # Plots.jl
+```
+
+The [Julia guide](https://github.com/clay-wood/huevat/blob/main/docs/JULIA.md#values-above-and-below-a-center)
+says when to use it.
+
 ### Lines and categories
 
 ```julia

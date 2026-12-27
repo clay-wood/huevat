@@ -1,0 +1,48 @@
+name: Julia
+on:
+  push:
+    paths:
+      - julia/**
+      - README.md
+      - docs/JULIA.md
+      - tools/run_examples.py
+      - .github/workflows/julia.yml
+  pull_request:
+    paths:
+      - julia/**
+      - README.md
+      - docs/JULIA.md
+      - tools/run_examples.py
+      - .github/workflows/julia.yml
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['1.10', '1']
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: ${{ matrix.version }}
+      - run: julia --project=julia -e 'using Pkg; Pkg.test()'
+
+  # Every Julia example in the README and guides, drawn with Makie.jl and Plots.jl.
+  examples:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GKSwstype: '100'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1'
+      - uses: julia-actions/cache@v3
+      - run: julia --project=.tools/julia -e 'using Pkg; Pkg.develop(path="julia"); Pkg.add(["CairoMakie", "Plots"])'
+      - run: python3 tools/run_examples.py --julia "julia --project=$GITHUB_WORKSPACE/.tools/julia"

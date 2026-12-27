@@ -3,6 +3,7 @@ Huevat colormaps for Plots.jl and Makie.jl.
 
     huevat(:ember)                 # a ColorScheme; both libraries accept it
     Huevat.load("maps.toml")       # maps designed in Python and exported
+    centered(:balance, (-2, 8))    # zero on the middle color, for uneven limits
     wrapphase(phase)               # angles onto [-pi, pi) for a cyclic map
     phase_magnitude(phase, coh)    # RGB for phase and magnitude together
 """
@@ -12,7 +13,7 @@ using ColorSchemes: ColorScheme
 using ColorTypes: RGB, RGBA
 import TOML
 
-export huevat, wrapphase, phase_magnitude, phase_magnitude_key
+export huevat, centered, wrapphase, phase_magnitude, phase_magnitude_key
 
 const FORMAT = "huevat-julia-v1"
 const BUNDLED = joinpath(@__DIR__, "..", "data", "huevat.toml")
@@ -59,6 +60,8 @@ function huevat(name)
     haskey(MAPS, base) || throw(ArgumentError("No Huevat map named $base. Huevat.available() lists them."))
     return reversed ? reverse(MAPS[base]) : MAPS[base]
 end
+
+include("centered.jl")
 
 "Names that `huevat` accepts, without the `_r` variants."
 available() = sort!(collect(keys(MAPS)))

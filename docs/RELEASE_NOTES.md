@@ -16,7 +16,8 @@ requirements, and see the evidence. It breaks code written for 0.1.0.
 - `hv.cyclic()`, `hv.phase_magnitude()` and `hv.phase_magnitude_key()` color
   wrapped phase.
 - Muted is the categorical palette, for 2 to 12 categories.
-- Plots.jl and Makie.jl support, in the `julia` folder.
+- Plots.jl and Makie.jl support, in the `julia` folder. `centered` keeps zero on the neutral
+  color when the limits are uneven.
 
 ## Changed or removed
 

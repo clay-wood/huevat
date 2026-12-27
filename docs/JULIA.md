@@ -30,6 +30,46 @@ Makie takes the map as it is: `colormap=huevat(:ember)`. Plots.jl needs `cgrad` 
 Makie arrays have x first and Plots.jl arrays have y first. That is why the examples below
 write `for a in x, b in y` for one and `for b in y, a in x` for the other.
 
+## Values above and below a center
+
+A diverging map has its neutral color in the middle. With limits of the same size on both
+sides, such as `(-8, 8)`, zero is already there. Then equal steps up and down also look
+equally strong, so prefer this when you compare the two sides.
+
+If one side is much smaller, `centered` lets both sides use all of their colors and keeps the
+neutral color at zero. Give the plot the same limits:
+
+```julia
+using CairoMakie, Huevat
+
+x = range(-3, 3; length=300)
+y = range(-2, 2; length=200)
+anomaly = [8exp(-(a - 1)^2 - b^2) - 2exp(-(a + 1.2)^2 - b^2) for a in x, b in y]
+limits = (-2, 8)
+
+fig, ax, plt = heatmap(x, y, anomaly; colormap=centered(:balance, limits), colorrange=limits)
+Colorbar(fig[1, 2], plt; label="Temperature anomaly (K)", ticks=-2:2:8)
+fig
+```
+
+![A weak cold patch and a strong warm patch, with zero in neutral gray](images/example-centered.png)
+
+```julia
+using Plots, Huevat
+
+x = range(-3, 3; length=300)
+y = range(-2, 2; length=200)
+anomaly = [8exp(-(a - 1)^2 - b^2) - 2exp(-(a + 1.2)^2 - b^2) for b in y, a in x]
+limits = (-2, 8)
+
+heatmap(x, y, anomaly; color=cgrad(centered(:balance, limits)), clims=limits,
+        colorbar_title="Temperature anomaly (K)")
+```
+
+Here 2 K of cooling gets as strong a color as 8 K of warming, so readers need the colorbar.
+For a center other than zero, write `centered(:balance, (270, 310); center=273.15)`. It also
+takes maps you loaded from Python.
+
 ## A few separate colors
 
 With Makie, `contourf` takes the edges of the bins:
@@ -170,4 +210,5 @@ misses simulated color-blindness checks prints a warning.
 `python tools/build_julia.py` rebuilds the bundled colors after a map changes, and
 `--check` reports whether they are current. Test with
 `julia --project=julia -e "using Pkg; Pkg.test()"`, and run the examples on this page and in the
-README with `python tools/run_examples.py --julia "julia --project=path/to/env"`.
+README with `python tools/run_examples.py --julia "julia --project=path/to/env"`. GitHub runs
+both when a push changes the Julia package or the examples (`.github/workflows/julia.yml`).
