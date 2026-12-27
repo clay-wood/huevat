@@ -112,6 +112,41 @@ difference that counts as visible, in CAM16-UCS units. `size` is the width in pi
 surroundings that fine detail is compared with. See the
 [method and its limits](METHODS_BUDGET.md).
 
+## Choose colors from the measurement error
+
+```python
+b = hv.bins(data, "ember", error=2, unit="mm")
+print(b)
+plt.pcolormesh(data, cmap=b.palette, norm=b.norm())        # needs matplotlib
+b.edges                    # n + 1 data values for n colors
+hv.bins(cmap="balance_deep", limits=(-3, 8), center=0, error=0.5)
+```
+
+`bins(data=None, cmap=None, error=..., limits=None, center=None, unit="", confidence=0.95, round_edges=True)`
+splits a range into as many colors as the measurement `error`, one standard deviation, allows.
+`limits` default to the range of the data. `cmap` is a gradient, its name, or any colormap that `check`
+accepts; without one it is `cobalt`, or `balance_deep` with a `center`. Two values that are two or
+more colors apart differ by more than the error explains, at this `confidence`. A diverging map needs a
+`center`, which gets a bin of its own. Edges are round numbers unless `round_edges=False`. A cyclic map
+covers one period, by default -pi to pi. In Plotly, use `discrete_coloraxis(b.palette, b.edges)`.
+See the [method and its limits](METHODS_BINS.md).
+
+## Design a map by hand
+
+```python
+hv.studio()                                              # opens a page in your browser
+hv.studio(data, limits=(270, 310), error=0.1, unit="K")  # needs design
+hv.studio(path="studio.html")                            # writes the page and doesn't open it
+```
+
+`studio(data=None, limits=None, error=None, unit="", name="Your data", path=None)` returns the
+path of the page. `data` is a two-dimensional array, shown with its first row at the top. Its values
+are stored in the page, so don't share a page made from private data. Arrays longer than 1200 are thinned out. In
+Julia, `Huevat.studio` takes the same arguments.
+
+Maps saved for Python are ordinary huevat designs. `hv.load` checks them again, which needs `design`.
+Maps saved for Julia are read by `Huevat.load`. See the [method](METHODS_ROUTE.md#in-the-studio).
+
 ## Check any colormap
 
 ```python

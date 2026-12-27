@@ -11,14 +11,14 @@ import warnings
 try:
     import numpy as np
     from scipy.interpolate import PchipInterpolator
-    from scipy.optimize import minimize
 except ImportError:
     raise ImportError("Maps through several colors require huevat[design]") from None
 
 from . import _cam16 as cam
 from ._certify import certify
 from ._paths_design import CENTER, DIVERGING_VERSION, PAUSE, validate_diverging
-from ._uniform_design import SEGMENTS, _oklab, _path, validate as validate_uniform
+from ._uniform_design import (SEGMENTS, _basis, _minimize, _oklab, _path, _path_with_slopes, _room, _room_slopes,
+                              validate as validate_uniform)
 from .gradients import (ColorVisionWarning, DivergingMap, QualityReport, SearchExhaustedError, WarningGradient,
                         background_rgb, split_misses, summarize_misses)
 from .space import from_hex
@@ -48,14 +48,24 @@ class _Curve:
         self.stiffness = (.0002 if many else .0015)*stiffness
 
     def evaluate(self, x):
-        path, turning = _path(x, self.start, self.grid)
-        linear = np.nan_to_num(cam.to_linear(path), nan=-1.)
+        """Cost and room in sRGB, with a function for their derivatives."""
+        turning = _basis(self.knots, self.grid)[1]
+        rates = turning@x[5:]
+        path, path_slopes = _path_with_slopes(x, self.start, self.grid)
+        linear, linear_slopes = cam.to_linear_with_slopes(path)
         where = self.at*(self.grid-1)
         i = np.minimum(where.astype(int), self.grid-2)
-        f = (where-i)[None, :, None]
-        reached = path[:, i, 1:]*(1-f)+path[:, i+1, 1:]*f
-        cost = ((reached-self.targets)**2).sum(axis=(1, 2))/400+self.stiffness*(turning**2).mean(1)
-        return cost, 10*np.concatenate([linear-MARGIN, 1-MARGIN-linear], axis=1).reshape(len(x), -1)
+        f = (where-i)[:, None]
+        missed = path[i, 1:]*(1-f)+path[i+1, 1:]*f-self.targets
+        cost = (missed**2).sum()/400+self.stiffness*(rates**2).mean()
+
+        def slopes():
+            by_x = path_slopes()
+            missed_x = by_x[i, 1:]*(1-f[..., None])+by_x[i+1, 1:]*f[..., None]
+            cost_x = missed.ravel()@missed_x.reshape(-1, len(x))/200
+            cost_x[5:] += 2*self.stiffness*rates@turning/self.grid
+            return cost_x, None, _room_slopes(np.nan_to_num(linear_slopes()@by_x))
+        return (cost, (), _room(np.nan_to_num(linear, nan=-1.), MARGIN)), slopes
 
     def solve(self, speed=None):
         t = np.linspace(0, 1, self.grid)
@@ -65,37 +75,27 @@ class _Curve:
             at, targets = np.r_[0, at[keep]], np.vstack([[0, 0], targets[keep]])
         at, first = np.unique(at, return_index=True)
         targets = targets[first]
-        bounds = ([(0, 0)] if self.centered else [(-60, 60)])*2
-        bounds += [(-20, 20), (speed, speed) if speed else (1, 400), (self.end, self.end)]+[(-150, 150)]*self.knots
-        cache = {}
-
-        def values(x):
-            key = x.tobytes()
-            if key not in cache:
-                h = 1e-6
-                both = self.evaluate(np.vstack([x, x+h*np.eye(len(x))]))
-                cache.clear()
-                cache[key] = [(v[0], ((v[1:]-v[0])/h).T) for v in both]
-            return cache[key]
-
+        lower = np.r_[-60, -60, -20, speed or 1, self.end, np.full(self.knots, -150)]
+        upper = np.r_[60, 60, 20, speed or 400, self.end, np.full(self.knots, 150)]
+        if self.centered:
+            lower[:2] = upper[:2] = 0
         best = None
-        for scale in STARTS:
+        # From a fixed center at a fixed speed, every starting chroma gives the same start.
+        for scale in STARTS[:1] if self.centered and speed else STARTS:
             curve = PchipInterpolator(at, targets*scale)(np.clip(t, at[0], at[-1]))
             slope = np.gradient(curve, t, axis=0)
             heading = np.unwrap(np.arctan2(slope[:, 1], slope[:, 0]))
             x = np.r_[curve[0], heading[3], speed or np.hypot(*slope.T).mean(), self.end,
                       np.interp(np.linspace(0, 1, self.knots), t, np.gradient(heading, t))]
-            result = minimize(lambda x: values(x)[0][0], np.clip(x, *np.array(bounds, dtype=float).T), method="SLSQP",
-                              jac=lambda x: values(x)[0][1], bounds=bounds, options={"maxiter": 1000, "ftol": 1e-10},
-                              constraints=[{"type": "ineq", "fun": lambda x: values(x)[1][0], "jac": lambda x: values(x)[1][1]}])
-            cost, room = self.evaluate(result.x[None])
-            if np.isfinite(room).all() and room.min() > -2e-3 and (best is None or cost[0] < best[0]):
-                best = float(cost[0]), result.x
+            x = _minimize(self.evaluate, np.clip(x, lower, upper), lower, upper, {"maxiter": 1000, "ftol": 1e-10})
+            cost, _, room = self.evaluate(x)[0]
+            if np.isfinite(room).all() and room.min() > -2e-3 and (best is None or cost < best[0]):
+                best = float(cost), x
         return best
 
 
 def _fine(x, start, n):
-    return _path(x[None], start, n)[0][0]
+    return _path(x, start, n)
 
 
 def _hermite(nodes, slopes, widths):
@@ -123,7 +123,7 @@ def validate_route(path):
 
 def _distances(gradient, colors):
     """How close the finished map comes to each color, in CAM16-UCS units."""
-    path = cam.from_srgb(np.array([gradient.at(i/1024) for i in range(1025)]))
+    path = cam.from_srgb(np.array(gradient._samples(1025)))
     return [{"color": c, "distance": float(np.linalg.norm(path-cam.from_srgb(np.array(from_hex(c))), axis=1).min())} for c in colors]
 
 

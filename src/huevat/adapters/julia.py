@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 from ._common import approximate,checked,interpolate
-from ..gradients import Gradient,Palette
+from ..gradients import Gradient,Palette,QualityError
 from ..space import to_hex
 
 FORMAT='huevat-julia-v1'
@@ -20,6 +20,12 @@ class _Stops:
         # Round before the audit, so that it measures the numbers in the file.
         self.positions=positions
         self.colors=tuple(tuple(round(v,5) for v in c) for c in colors)
+
+
+def _most(gradient):
+    from ..binning import most_bins
+    try:return most_bins(gradient)
+    except (ImportError,QualityError):return None     # Julia then assumes a count that is usually safe
 
 
 def _entry(name,source,tolerance):
@@ -41,6 +47,8 @@ def _entry(name,source,tolerance):
         lines.append(f'background = "{background if isinstance(background,str) else to_hex(tuple(background))}"')
     if 'color_vision_safe' in report:
         lines.append(f'color_vision_safe = {str(report["color_vision_safe"]).lower()}')
+    most=None if isinstance(source,Palette) else _most(source)
+    if most is not None:lines.append(f'most_bins = {most}')
     missed=[f"{w['check']} ({', '.join(w['conditions'])})" for w in report.get('color_vision_warnings',())]
     if missed:lines.append('color_vision_warnings = '+json.dumps(missed))
     lines+=['colors = [',*(f'  {json.dumps(c)},' for c in colors),']']

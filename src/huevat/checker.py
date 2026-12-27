@@ -80,7 +80,7 @@ def _table(source):
         raise ValueError("check() judges continuous colormaps, not categorical palettes")
     if isinstance(source, Gradient):
         kind = {"multihue": "sequential", "spectral": "diverging"}.get(source.family, source.family)
-        return np.array([source.at(i/256) for i in range(257)]), f"huevat {source.family} gradient", kind
+        return np.array(source._samples(257)), f"huevat {source.family} gradient", kind
     name = "colormap"
     if isinstance(source, str):
         try:

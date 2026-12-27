@@ -1,12 +1,13 @@
 # Huevat 0.2.0
 
-Not released yet. This version is about one thing: design a map to your
+This version is about one thing: design a map to your
 requirements, and see the evidence. It breaks code written for 0.1.0.
 
 ## New
 
 - `hv.design()` builds a map from a color, a lightness range and a background, or
   says which requirement can't be met.
+- `hv.studio()`, and `Huevat.studio()` in Julia, open a page for designing a map by hand.
 - `hv.check()` judges any colormap, including Matplotlib's.
 - `hv.sequential(color)` and `hv.diverging(low, high)` build maps with equal steps
   in CAM16-UCS. Without colors they return the built-in blue and blue to brick red maps.
@@ -18,6 +19,8 @@ requirements, and see the evidence. It breaks code written for 0.1.0.
 - `hv.preview()` shows the smallest change that a colormap can show in your data, in the
   units of the data, and marks real detail that it hides. `hv.smallest_change()` gives the
   number alone, and `hv.design(..., limits=, show=)` finds a map that shows a given change.
+- `hv.bins()`, and `Huevat.bins()` in Julia, pick the number of colors and their edges from your
+  measurement error, so that noise doesn't look like structure.
 - Gradients and palettes work directly as `cmap=` in Matplotlib, and notebooks show their colors.
 - Colors can be CSS names, such as `"firebrick"`.
 - Muted is the categorical palette, for 2 to 12 categories.

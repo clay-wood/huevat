@@ -108,7 +108,7 @@ def register_named(prefix='huevat.'):
     colors=_colors();names=[]
     for variant in variants():
         source=checked(gradient(variant),Gradient)
-        table=[source.at(i/1024) for i in range(1025)]
+        table=source._samples(1025)
         for end,values in (('',table),('_r',table[::-1])):
             name=prefix+variant+end
             names.append(name)

@@ -1,6 +1,7 @@
 # Releasing Huevat
 
 The version in development is 0.2.0. The latest published version is 0.1.0.
+The Julia package has its own version, 0.1.0 at first, and is not registered yet.
 
 Maintainer: **Clay Wood** — **clayewood@gmail.com**.
 
@@ -54,6 +55,8 @@ running the publication jobs.
 
 1. Set the version in `src/huevat/_version.py`. Distribution metadata imports
    that same version; do not maintain a second version in `pyproject.toml`.
+   Set the same `version` in `CITATION.cff`, add `date-released: YYYY-MM-DD`
+   there, and take "Not released yet" out of `docs/RELEASE_NOTES.md`.
 2. Commit and push the release changes, and confirm the normal CI workflow
    succeeds on Ubuntu, Windows and macOS.
 3. Open the **Release to TestPyPI then PyPI** workflow in GitHub Actions.
@@ -76,6 +79,43 @@ If a version already exists, publication may skip its existing filenames,
 but verification still requires their hashes to match exactly. A different
 archive under the same version is a failure; fix the release and increment
 the version rather than replacing an index file.
+
+## Register the Julia package
+
+Do this after the commit is on GitHub and its checks pass. The steps and rules
+come from the [General registry](https://github.com/JuliaRegistries/General#registering-a-package-in-general)
+and [Registrator](https://github.com/JuliaRegistries/Registrator.jl#how-to-use),
+read on December 27, 2026.
+
+1. Read `julia/src` by hand first. The registry accepts packages written with AI
+   help only if a human maintainer fully understands the code. It asks authors to
+   disclose substantial AI help in the README, and to answer reviewers in their own words.
+2. Install the [Registrator app](https://github.com/apps/juliateam-registrator/installations/new)
+   on the `huevat` repository (once).
+3. Open the release commit on GitHub and add this comment:
+
+   ```
+   @JuliaRegistrator register subdir=julia
+   ```
+
+4. Registrator opens a pull request in the General registry and links to it. A new
+   package merges by itself after 3 days if every check passes. A comment on that
+   pull request stops the merge unless it contains `[noblock]`.
+5. If a check fails, push a fix and comment on the new commit in the same way.
+6. After the merge, tag the registered commit and push the tag:
+
+   ```sh
+   git tag Huevat-v0.1.0 COMMIT
+   git push origin Huevat-v0.1.0
+   ```
+
+   Then change the install lines in `README.md` and `docs/JULIA.md` to
+   `Pkg.add("Huevat")`.
+
+From then on, don't force-push `main`: Julia installs the registered commit's files.
+Later versions need a new `version` in `julia/Project.toml`, one step up without
+skipping, and the same comment. They merge in about 15 minutes. `julia/LICENSE` must
+stay a real copy of `LICENSE`, not a link.
 
 ## Local verification
 

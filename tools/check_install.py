@@ -55,6 +55,8 @@ import huevat.adapters.matplotlib
 import huevat.adapters.plotly
 import huevat.adapters.ultraplot
 import huevat.adapters.julia
+six = hv.bins(cmap='ember', limits=(0, 60), error=3)
+assert len(six.colors) == len(six.edges)-1 == 6 and six.edges[-1] == 60
 assert hv.__version__ == md.version('huevat')
 try:
     hv.sequential().discrete(10000)
@@ -104,12 +106,12 @@ def main():
         assert set(metadata.get_all("Provides-Extra", [])) == {"design", "research", "matplotlib", "plotly", "ultraplot"}
         for filename in ("__init__.py", "space.py", "vision.py"):
             assert f"huevat/{filename}" in names
-        for filename in ("uniform.py", "designer.py", "checker.py", "saving.py", "catalog.py"):
+        for filename in ("uniform.py", "designer.py", "checker.py", "saving.py", "catalog.py", "binning.py"):
             assert f"huevat/{filename}" in names
         for filename in ("matplotlib.py", "plotly.py", "ultraplot.py", "julia.py"):
             assert f"huevat/adapters/{filename}" in names
         assert not any(n.startswith("huevat/doctor/") for n in names)
-        for filename in ("references-v1.json", "profiles-v1.json", "machado-v1.json", "maps.json"):
+        for filename in ("references-v1.json", "profiles-v1.json", "machado-v1.json", "maps.json", "studio.html"):
             assert f"huevat/data/{filename}" in names
         for filename in ("families.py", "design_h3.py", "design_categorical.py", "data/ordered.json", "data/categorical.json"):
             assert f"huevat/{filename}" not in names

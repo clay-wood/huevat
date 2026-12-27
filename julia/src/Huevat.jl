@@ -4,13 +4,16 @@ Huevat colormaps for Plots.jl and Makie.jl.
     huevat(:ember)                 # a ColorScheme; both libraries accept it
     Huevat.load("maps.toml")       # maps designed in Python and exported
     centered(:balance, (-2, 8))    # zero on the middle color, for uneven limits
+    Huevat.bins(:ember, (0, 60); error=2)    # as many colors as a measurement error allows
     wrapphase(phase)               # angles onto [-pi, pi) for a cyclic map
     phase_magnitude(phase, coh)    # RGB for phase and magnitude together
+    Huevat.studio()                # a page for designing your own map
 """
 module Huevat
 
 using ColorSchemes: ColorScheme
 using ColorTypes: RGB, RGBA
+using Base64: base64encode
 import TOML
 
 export huevat, centered, wrapphase, phase_magnitude, phase_magnitude_key
@@ -18,6 +21,7 @@ export huevat, centered, wrapphase, phase_magnitude, phase_magnitude_key
 const FORMAT = "huevat-julia-v1"
 const BUNDLED = joinpath(@__DIR__, "..", "data", "huevat.toml")
 const MAPS = Dict{Symbol,ColorScheme}()
+const MOST_BINS = Dict{Symbol,Int}()     # how many colors of a map can be told apart
 
 include("phase.jl")
 
@@ -28,6 +32,7 @@ function read_maps(path; warn=true)
     for (name, entry) in data["maps"]
         colors = [RGB{Float64}(c...) for c in entry["colors"]]
         maps[Symbol(name)] = ColorScheme(colors, "huevat $(entry["kind"])", name)
+        haskey(entry, "most_bins") ? (MOST_BINS[Symbol(name)] = entry["most_bins"]) : delete!(MOST_BINS, Symbol(name))
         missed = get(entry, "color_vision_warnings", String[])
         warn && !isempty(missed) && @warn "$name misses simulated color-vision checks: $(join(missed, "; "))"
     end
@@ -37,7 +42,7 @@ end
 """
     Huevat.load(path) -> Dict{Symbol,ColorScheme}
 
-Read maps written by `huevat.adapters.julia.write` in Python, and make them
+Read maps saved in the studio, or written by `huevat.adapters.julia.write` in Python, and make them
 available through `huevat(name)`. A map that missed simulated color-vision
 checks gives a warning.
 """
@@ -62,6 +67,8 @@ function huevat(name)
 end
 
 include("centered.jl")
+include("bins.jl")
+include("studio.jl")
 
 "Names that `huevat` accepts, without the `_r` variants."
 available() = sort!(collect(keys(MAPS)))

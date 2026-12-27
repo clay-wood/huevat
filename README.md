@@ -16,8 +16,10 @@ builds every map so that this curve is flat.
 You can:
 
 - [pick one of 32 ready-made maps](#pick-a-map), or a palette for lines and categories;
-- [make your own](#make-your-own-map) from one color, several colors, or a list of requirements;
+- [design a map by hand](#design-a-map-by-hand) in a page that shows every change as you make it;
+- [make your own](#make-your-own-map) in code, from one color, several colors, or a list of requirements;
 - [see what a map hides](#see-what-a-map-hides) in your own data, in your own units;
+- [let your measurement error choose the number of colors](#let-your-measurement-error-choose-the-colors);
 - [check any other colormap](#check-any-colormap) and see where it goes wrong.
 
 ## Install
@@ -322,6 +324,39 @@ plot(t, lines; palette=huevat(:categorical).colors, label=["North" "East" "South
 See the [Julia guide](https://github.com/clay-wood/huevat/blob/main/docs/JULIA.md) for
 separate colors, phase, and maps you made yourself in Python.
 
+## Design a map by hand
+
+The studio is a page where you pick colors and watch the map change. Open it from Python:
+
+```python
+import huevat as hv
+
+hv.studio()
+```
+
+or from Julia:
+
+```julia
+using Huevat
+
+Huevat.studio()
+```
+
+![The studio: colors on the left, and on the right the map, how color-blind readers see it, and a picture drawn with it](https://raw.githubusercontent.com/clay-wood/huevat/main/docs/images/studio.png)
+
+- Start from a ready-made map, or type colors such as `navy orange white`.
+- Drag the markers under the map to make a color lighter or darker. Click the map to add one.
+- Press **Reverse** to swap the two ends of the map.
+- The page keeps the steps even and checks the map for color blindness.
+- To see it on your own data, use `hv.studio(sea, error=0.02, unit="K")` in Python or
+  `Huevat.studio(sea; error=0.02, unit="K")` in Julia, or open a CSV file in the page. It
+  also shows the [smallest visible change](#see-what-a-map-hides).
+- Save the map, and the page gives you the lines that load it in Python or Julia.
+
+The page is a single HTML file that works offline and sends nothing anywhere. To use it in a
+VS Code tab, write it to a file with `hv.studio(path="studio.html")`, right-click the file
+and choose **Open in Integrated Browser**.
+
 ## Make your own map
 
 This part is in Python and needs `huevat[design]`. A map you make can be used in
@@ -367,6 +402,7 @@ import huevat as hv
 rust = hv.sequential("#8c2d04")
 plt.imshow([[1, 2], [3, 4]], cmap=rust)
 hv.save(rust, "rust.json")              # hv.load("rust.json") reads it back
+backwards = rust.reversed()
 ```
 
 ## See what a map hides
@@ -405,6 +441,75 @@ These numbers are estimates. They assume that a color difference of 1 CAM16-UCS 
 visible. People see repeating patterns, like these waves, below that, and can miss small, faint spots above
 it. Change the assumption with `threshold=`. See the
 [method and its limits](https://github.com/clay-wood/huevat/blob/main/docs/METHODS_BUDGET.md).
+
+## Let your measurement error choose the colors
+
+A figure with separate colors makes a claim: this spot is in a different color, so its value is
+different. Whether that is true depends on your measurement error. If the bins are much narrower than
+the error, noise alone moves a value from one color to another, and the figure fills with speckle that
+looks like detail. If they are much wider, they hide differences that you did measure.
+
+`bins` finds the balance. Give it your error, and it picks the number of colors and the values where
+they change:
+
+```python
+import numpy as np
+import matplotlib.pyplot as plt
+import huevat as hv
+
+x, y = np.meshgrid(np.linspace(-3, 3, 150), np.linspace(-2, 2, 100))
+rain = 60 * np.exp(-(x - 0.5)**2 / 3 - y**2 / 2)
+rain += np.random.default_rng(0).normal(0, 3, rain.shape)          # an error of 3 mm
+
+b = hv.bins(rain, "kiln_r", limits=(0, 60), error=3, unit="mm")
+print(b)
+
+fig, (left, right) = plt.subplots(1, 2, figsize=(10, 3.4), layout="constrained")
+image = left.pcolormesh(x, y, rain, cmap=hv.gradient("kiln_r").discrete(20), vmin=0, vmax=60)
+fig.colorbar(image, label="Rain (mm)")
+left.set_title("20 colors: noise looks like detail")
+image = right.pcolormesh(x, y, rain, cmap=b.palette, norm=b.norm())
+fig.colorbar(image, label="Rain (mm)")
+right.set_title(f"{len(b.colors)} colors, chosen by the error")
+plt.show()
+```
+
+![The same noisy rain field in 20 colors, where it is speckled, and in the 6 colors that the error allows](https://raw.githubusercontent.com/clay-wood/huevat/main/docs/images/example-error-bins.png)
+
+Both pictures show the same data, with an error of 3 mm. On the left each color covers 3 mm, so noise
+often moves a value by a color or more. On the right each color covers 10 mm.
+
+**Why 10 mm?** Measure the same spot twice, and the two values will differ a little. With an error of
+3 mm, they differ by less than 8.3 mm in 95 of 100 tries. (That is 2.8 times the error: 1.96 for 95%,
+times √2 because both values have an error.) So no color should cover less than 8.3 mm. `bins` rounds
+that up to 10 mm, to put the edges at round numbers.
+
+**How to read the figure:**
+
+- **Two or more colors apart:** the values really differ, with at least 95% confidence.
+- **Neighboring colors:** they may not differ. 19.9 and 20.1 mm are almost the same, but fall on
+  either side of an edge.
+- **A single pixel:** here about 76% have the color of their true value, and nearly all the others are
+  one color off. `print(b)` gives these numbers for your data.
+
+**What to give it:**
+
+| Setting | Meaning |
+| --- | --- |
+| `error=3` | Your measurement error: one standard deviation, in the units of your data |
+| `limits=(0, 60)` | The range to show; without it, the range of your data. Rounding can move the ends out a little |
+| `center=0` | For a diverging map: zero gets a neutral color of its own, and both sides match |
+| `confidence=0.99` | Be stricter than 95%, with fewer and wider bins |
+| `round_edges=False` | Keep your limits exactly, and split them evenly |
+
+If your error is small, the map can run out of colors that readers can tell apart. The report then
+says so, and a smooth map is the better choice. `bins` assumes that the error is the same size
+everywhere and independent from pixel to pixel. Some maps and color counts need `huevat[design]`.
+
+In Julia, `Huevat.bins(:kiln_r, (0, 60); error=3)` gives the same bins. The
+[Julia guide](https://github.com/clay-wood/huevat/blob/main/docs/JULIA.md#colors-from-your-measurement-error)
+shows how to plot them, and the
+[methods note](https://github.com/clay-wood/huevat/blob/main/docs/METHODS_BINS.md) has the formulas and limits.
 
 ## Check any colormap
 
@@ -447,7 +552,41 @@ The details, numbers and sources are in the methods notes:
 [requirements](https://github.com/clay-wood/huevat/blob/main/docs/METHODS_DESIGN.md) ·
 [checks](https://github.com/clay-wood/huevat/blob/main/docs/METHODS_CHECK.md) ·
 [smallest visible change](https://github.com/clay-wood/huevat/blob/main/docs/METHODS_BUDGET.md) ·
+[bins from error](https://github.com/clay-wood/huevat/blob/main/docs/METHODS_BINS.md) ·
 [categories](https://github.com/clay-wood/huevat/blob/main/docs/METHODS_MUTED.md)
+
+## Cite huevat
+
+If huevat's colors are in a figure you publish, please cite it, with the version you used
+(`huevat.__version__` in Python):
+
+> Wood, C. (2026). *huevat: colormaps with even perceptual steps* [Computer software].
+> https://github.com/clay-wood/huevat
+
+```bibtex
+@software{huevat,
+  author = {Wood, Clay},
+  title = {huevat: colormaps with even perceptual steps},
+  year = {2026},
+  url = {https://github.com/clay-wood/huevat}
+}
+```
+
+## Credits
+
+huevat builds on the work of others:
+
+- even steps: CAM16-UCS, by [Li et al. (2017)](https://doi.org/10.1002/col.22131);
+- color blindness: the simulation by [Machado, Oliveira and Fernandes (2009)](https://doi.org/10.1109/TVCG.2009.113);
+- a second color space: [Oklab](https://bottosson.github.io/posts/oklab/), by Björn Ottosson;
+- color conversions from [sketchplot](https://github.com/clay-wood/sketchplot), and reference colors from
+  [Okabe and Ito](https://jfly.uni-koeln.de/color/), [ColorBrewer](https://colorbrewer2.org),
+  [Matplotlib](https://matplotlib.org) and [colorcet](https://colorcet.holoviz.org).
+
+The [sources](https://github.com/clay-wood/huevat/blob/main/docs/SOURCES.md) and
+[licenses](https://github.com/clay-wood/huevat/tree/main/licenses) have the details. Much of the
+code and documentation was written with the help of an AI tool, Claude. huevat itself is under
+the [MIT license](https://github.com/clay-wood/huevat/blob/main/LICENSE).
 
 ## More
 

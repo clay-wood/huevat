@@ -69,15 +69,17 @@ def _split(control):
 
 
 def _gamut_bounds(controls):
+    # Written out, because a path along the edge of sRGB needs over a thousand of these.
+    (L0, L1, L2, L3), (a0, a1, a2, a3), (b0, b1, b2, b3) = controls
     cones = []
-    for row in _CONE:
-        values = [sum(row[k]*controls[k][j] for k in range(3)) for j in range(4)]
-        cones.append((min(values)**3, max(values)**3))
+    for one, p, q in _CONE:
+        v0, v1, v2, v3 = one*L0+p*a0+q*b0, one*L1+p*a1+q*b1, one*L2+p*a2+q*b2, one*L3+p*a3+q*b3
+        cones.append((min(v0, v1, v2, v3)**3, max(v0, v1, v2, v3)**3))
+    (l0, l1), (m0, m1), (s0, s1) = cones
     bounds = []
-    for row in _RGB:
-        lo = sum(w*(bound[0] if w >= 0 else bound[1]) for w, bound in zip(row, cones))
-        hi = sum(w*(bound[1] if w >= 0 else bound[0]) for w, bound in zip(row, cones))
-        bounds.append((lo, hi))
+    for l, m, s in _RGB:
+        bounds.append(((l*l0 if l >= 0 else l*l1)+(m*m0 if m >= 0 else m*m1)+(s*s0 if s >= 0 else s*s1),
+                       (l*l1 if l >= 0 else l*l0)+(m*m1 if m >= 0 else m*m0)+(s*s1 if s >= 0 else s*s0)))
     return bounds
 
 
@@ -122,14 +124,15 @@ def certify(recipe):
         bounds = _gamut_bounds(controls)
         # A small interior margin makes the conservative test stable; no
         # out-of-gamut channel is accepted or silently clipped.
-        if all(lo >= -1e-12 and hi <= 1+1e-12 for lo, hi in bounds):
+        (r0, r1), (g0, g1), (b0, b1) = bounds
+        if r0 >= -1e-12 and g0 >= -1e-12 and b0 >= -1e-12 and r1 <= 1+1e-12 and g1 <= 1+1e-12 and b1 <= 1+1e-12:
             continue
         if depth >= 16 or cells > 100000:
             gamut_pass = False
             break
-        halves = [_split(c) for c in controls]
-        pending.append((tuple(pair[0] for pair in halves), depth+1))
-        pending.append((tuple(pair[1] for pair in halves), depth+1))
+        lower, upper = zip(*map(_split, controls))
+        pending.append((lower, depth+1))
+        pending.append((upper, depth+1))
     return {"passed": bool(gamut_pass and lightness_order and continuity_error <= 1e-9 and derivative_error <= 2e-7),
             "method": "cubic derivative extrema and adaptive Bernstein interval gamut bounds",
             "gamut_pass": gamut_pass, "monotone_lightness": bool(lightness_order),

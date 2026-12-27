@@ -8,6 +8,7 @@ Only the heading, offset and speed are solved for: the smoothest curve that
 passes through the requested color, holds its hue and stays inside sRGB.
 See docs/METHODS_UNIFORM.md.
 """
+from functools import lru_cache
 import importlib.metadata as md
 
 try:
@@ -30,6 +31,7 @@ GRID, FINE_GRID = 129, 513      # collocation samples: search, then repair betwe
 SEGMENTS = 32                   # cubic Oklab segments in the delivered recipe
 MARGIN = 5e-4                   # linear-sRGB distance kept from the gamut boundary
 MOST_EVALUATIONS = 250          # solves that settle need fewer; the rest go round without fitting
+ENOUGH_EVALUATIONS, NEAR = 80, 1e-3     # a solve that has not come this near to a fit by then never did
 RESIDUAL = 2e-4                 # largest accepted constraint violation
 WEIGHTS = {"turning": .002, "hue_drift": 3., "excess_chroma": 6., "light_end_chroma": .1, "light_end_drop": .001}
 ACCEPTABLE_COST = .35           # above this the path detours; prefer less chroma
@@ -47,20 +49,85 @@ def _oklab(linear):
     return np.cbrt(np.maximum(linear, 0)@_LMS.T)@_LAB.T
 
 
-def _path(x, dark, n):
-    """Vectorized over rows of x = (a0, b0, theta0, v, light, turning rates...)."""
+@lru_cache(maxsize=16)
+def _basis(knots, n):
+    """Turning rate and heading at n samples, per unit turning rate at each knot."""
     t = np.linspace(0, 1, n)
-    knots = x.shape[1]-5
-    turning = x[:, 5:]@np.stack([np.interp(t, np.linspace(0, 1, knots), row) for row in np.eye(knots)])
+    turning = np.stack([np.interp(t, np.linspace(0, 1, knots), row) for row in np.eye(knots)], axis=1)
+    return t, turning, _integrate(turning)
 
-    def integrate(values):
-        steps = (values[:, 1:]+values[:, :-1])/(2*(n-1))
-        return np.concatenate([np.zeros((len(x), 1)), np.cumsum(steps, axis=1)], axis=1)
 
-    theta = x[:, 2:3]+integrate(turning)
-    a = x[:, 0:1]+x[:, 3:4]*integrate(np.cos(theta))
-    b = x[:, 1:2]+x[:, 3:4]*integrate(np.sin(theta))
-    return np.stack([dark+(x[:, 4:5]-dark)*t, a, b], axis=-1), turning
+def _integrate(values):
+    result = np.zeros_like(values)
+    np.cumsum((values[1:]+values[:-1])/(2*(len(values)-1)), axis=0, out=result[1:])
+    return result
+
+
+def _path(x, dark, n):
+    """J', a', b' at n samples of x = (a0, b0, theta0, v, light, turning rates...)."""
+    return _path_with_slopes(x, dark, n)[0]
+
+
+def _path_with_slopes(x, dark, n):
+    """``_path``, and a function that returns d(path)/dx with shape (n, 3, len(x))."""
+    t, _, turned = _basis(len(x)-5, n)
+    theta = x[2]+turned@x[5:]
+    cos, sin = np.cos(theta), np.sin(theta)
+    along = _integrate(np.stack([cos, sin], axis=1))
+
+    def slopes():
+        result = np.zeros((n, 3, len(x)))
+        result[:, 0, 4] = t
+        result[:, 1, 0] = result[:, 2, 1] = 1
+        result[:, 1:, 3] = along
+        result[:, 1, 2], result[:, 2, 2] = -x[3]*along[:, 1], x[3]*along[:, 0]
+        result[:, 1, 5:] = -x[3]*_integrate(sin[:, None]*turned)
+        result[:, 2, 5:] = x[3]*_integrate(cos[:, None]*turned)
+        return result
+    return np.column_stack([dark+(x[4]-dark)*t, x[:2]+x[3]*along]), slopes
+
+
+def _room(linear, margin):
+    """Distance from both ends of the sRGB range, times 10 to give it the size of the other terms."""
+    return 10*np.concatenate([linear-margin, 1-margin-linear]).ravel()
+
+
+def _room_slopes(linear_x):
+    rows = 10*linear_x.reshape(-1, linear_x.shape[-1])
+    return np.concatenate([rows, -rows])
+
+
+def _minimize(evaluate, start, lower, upper, options, watch=None):
+    """SLSQP with exact derivatives.
+
+    ``evaluate(x)`` returns (cost, equalities, inequalities) and a function that
+    returns their derivatives. SLSQP asks for each of them separately, so the last
+    x is remembered. ``watch`` sees every new set of values and may stop the search.
+    """
+    last = {}
+
+    def at(x):
+        if last.get("x") != x.tobytes():
+            last["values"], last["slopes"] = evaluate(x)
+            last["x"], last["slopes_here"] = x.tobytes(), None
+            if watch:
+                watch(*last["values"])
+        return last["values"]
+
+    def slopes(x):
+        at(x)
+        if last["slopes_here"] is None:
+            last["slopes_here"] = last["slopes"]()
+        return last["slopes_here"]
+
+    constraints = [{"type": kind, "fun": lambda x, i=i: at(x)[i], "jac": lambda x, i=i: slopes(x)[i]}
+                   for i, kind in ((1, "eq"), (2, "ineq")) if len(at(start)[i])]
+    return minimize(lambda x: at(x)[0], start, jac=lambda x: slopes(x)[0], method="SLSQP", bounds=list(zip(lower, upper)),
+                    options=options, constraints=constraints).x
+
+
+def _violation(point, room):
+    return float(max(np.abs(point).max(), -room.min()))
 
 
 class _Stalled(Exception):
@@ -73,65 +140,76 @@ class _Problem:
         ok = _oklab(cam.to_linear(target))
         chroma = np.hypot(*ok[1:])
         self.axis = ok[1:]/max(chroma, 1e-9)
+        self.across = np.array([-self.axis[1], self.axis[0]])
         self.chroma = max(chroma, .02)      # grays keep a finite scale
         # Requested ends are exact; otherwise the light end may come down.
         self.dark, self.light = lightness or (min(DARK, target[0]), max(LIGHT, target[0]))
         self.lowest_light = self.light if lightness else min(self.light, max(75., target[0]))
-        self.key = None
 
     def _evaluate(self, x):
-        ucs, turning = _path(x, self.dark, self.grid)
-        linear = cam.to_linear(ucs)
-        ok = _oklab(linear)/self.chroma
-        along = ok[..., 1]*self.axis[0]+ok[..., 2]*self.axis[1]
-        across = ok[..., 2]*self.axis[0]-ok[..., 1]*self.axis[1]
-        chroma = np.hypot(ok[..., 1], ok[..., 2])
-        cost = (WEIGHTS["turning"]*(turning**2).mean(1)
-                + WEIGHTS["hue_drift"]*(across**2+np.minimum(along, 0)**2).mean(1)
-                + WEIGHTS["excess_chroma"]*(np.maximum(chroma-1, 0)**2).mean(1)
-                + WEIGHTS["light_end_chroma"]*chroma[:, -1]**2
-                + WEIGHTS["light_end_drop"]*(self.light-x[:, 4]))
+        """Cost, distance from the target and room in sRGB, with a function for their derivatives."""
+        turning = _basis(len(x)-5, self.grid)[1]
+        rates = turning@x[5:]
+        ucs, ucs_slopes = _path_with_slopes(x, self.dark, self.grid)
+        linear, linear_slopes = cam.to_linear_with_slopes(ucs)
+        root = np.cbrt(np.maximum(linear, 0)@_LMS.T)
+        ok = root@_LAB[1:].T/self.chroma
+        along, across = ok@self.axis, ok@self.across
+        chroma = np.hypot(*ok.T)
+        behind, excess = np.minimum(along, 0), np.maximum(chroma-1, 0)
+        cost = (WEIGHTS["turning"]*(rates**2).mean()
+                + WEIGHTS["hue_drift"]*(across**2+behind**2).mean()
+                + WEIGHTS["excess_chroma"]*(excess**2).mean()
+                + WEIGHTS["light_end_chroma"]*chroma[-1]**2
+                + WEIGHTS["light_end_drop"]*(self.light-x[4]))
         # Linear lightness fixes where the target must sit; local quadratic
         # interpolation reads the path there.
-        at = np.clip((self.target[0]-self.dark)/(x[:, 4]-self.dark), 0, 1)*(self.grid-1)
-        i = np.minimum(at.astype(int), self.grid-2)
-        f, rows = (at-i)[:, None], np.arange(len(x))
-        p = [ucs[rows, np.clip(i+k, 0, self.grid-1), 1:] for k in (-1, 0, 1, 2)]
-        inner = ((i > 0) & (i < self.grid-2))[:, None]
-        point = p[1]+f*(p[2]-p[1])-inner*f*(1-f)/4*(p[3]-p[2]-p[1]+p[0])
-        gamut = np.concatenate([linear-MARGIN, 1-MARGIN-linear], axis=1).reshape(len(x), -1)
-        return cost, (point-self.target[1:])/10, 10*gamut
+        n = self.grid-1
+        at = min(max((self.target[0]-self.dark)/(x[4]-self.dark), 0), 1)
+        i = min(int(at*n), n-1)
+        f = at*n-i
+        nearby = ucs[[min(max(i+k, 0), n) for k in (-1, 0, 1, 2)], 1:]
+        inner = 0 < i < n-1
+        bend = inner*f*(1-f)/4
+        weights = np.array([-bend, 1-f+bend, f+bend, -bend])
 
-    def values(self, x):
-        """Value and forward-difference gradient of all terms in one batch."""
-        if self.key != x.tobytes():
-            h = 1e-6
-            batch = self._evaluate(np.vstack([x, x+h*np.eye(len(x))]))
-            self.key = x.tobytes()
-            self.evaluations += 1
-            if self.evaluations > MOST_EVALUATIONS:
-                raise _Stalled
-            self.cached = [(v[0], ((v[1:]-v[0])/h).T) for v in batch]
-        return self.cached
+        def slopes():
+            by_x = ucs_slopes()
+            linear_x = linear_slopes()@by_x
+            # The chain rule, from each term back to Oklab, cone responses, linear sRGB and x.
+            by_ok = (2*WEIGHTS["hue_drift"]*(across[:, None]*self.across+behind[:, None]*self.axis)
+                     + 2*WEIGHTS["excess_chroma"]*(excess/np.maximum(chroma, 1e-12))[:, None]*ok)/self.grid
+            by_ok[-1] += 2*WEIGHTS["light_end_chroma"]*ok[-1]
+            by_root = by_ok@_LAB[1:]/self.chroma
+            by_linear = np.where(linear > 0, (by_root/np.maximum(3*root**2, 1e-6))@_LMS, 0)
+            cost_x = by_linear.ravel()@linear_x.reshape(-1, len(x))
+            cost_x[4] -= WEIGHTS["light_end_drop"]
+            cost_x[5:] += 2*WEIGHTS["turning"]*rates@turning/self.grid
+            point_x = np.tensordot(weights, by_x[[min(max(i+k, 0), n) for k in (-1, 0, 1, 2)], 1:], 1)
+            if at > 0:              # a lower light end moves the target along the path
+                tilt = inner*(1-2*f)/4
+                point_x[:, 4] -= np.array([-tilt, -1+tilt, 1+tilt, -tilt])@nearby*n*at/(x[4]-self.dark)
+            return cost_x, point_x/10, _room_slopes(linear_x)
+        return (cost, (weights@nearby-self.target[1:])/10, _room(linear, MARGIN)), slopes
 
     def solve(self, start):
         angle = np.arctan2(self.target[2], self.target[1])
-        bounds = [(-60, 60)]*2+[(angle-2*np.pi, angle+2*np.pi), (0, 150), (self.lowest_light, self.light)]+[(-30, 30)]*KNOTS
-        start = np.clip(start, *np.array(bounds).T)
-        self.key, self.evaluations = None, 0
+        lower = np.r_[-60, -60, angle-2*np.pi, 0, self.lowest_light, np.full(KNOTS, -30)]
+        upper = np.r_[60, 60, angle+2*np.pi, 150, self.light, np.full(KNOTS, 30)]
+        evaluations, closest = 0, np.inf
+
+        def watch(cost, point, room):
+            nonlocal evaluations, closest
+            evaluations, closest = evaluations+1, min(closest, _violation(point, room))
+            if evaluations > (ENOUGH_EVALUATIONS if closest > NEAR else MOST_EVALUATIONS):
+                raise _Stalled
         try:
-            result = self._minimize(start, bounds)
+            x = _minimize(self._evaluate, np.clip(start, lower, upper), lower, upper, {"maxiter": 150, "ftol": 1e-7}, watch)
         except _Stalled:
             return None
-        cost, point, gamut = self._evaluate(result.x[None])
-        residual = float(max(np.abs(point).max(), -gamut.min()))
-        return (float(cost[0]), result.x) if np.isfinite(residual) and residual <= RESIDUAL else None
-
-    def _minimize(self, start, bounds):
-        return minimize(lambda x: self.values(x)[0][0], start, jac=lambda x: self.values(x)[0][1],
-                          method="SLSQP", bounds=bounds, options={"maxiter": 150, "ftol": 1e-7},
-                          constraints=[{"type": "eq", "fun": lambda x: self.values(x)[1][0], "jac": lambda x: self.values(x)[1][1]},
-                                       {"type": "ineq", "fun": lambda x: self.values(x)[2][0], "jac": lambda x: self.values(x)[2][1]}])
+        cost, point, room = self._evaluate(x)[0]
+        residual = _violation(point, room)
+        return (float(cost), x) if np.isfinite(residual) and residual <= RESIDUAL else None
 
     def starts(self):
         """One clockwise and one counterclockwise loop through the target."""
@@ -166,7 +244,7 @@ def _candidates(target, lightness=None, tolerance=np.inf, strongest=1.):
 def _recipe(x, dark, color, background):
     """Cubic Oklab Hermite fit in the recipe format every huevat reader knows."""
     per = 64
-    ucs = _path(x[None], dark, SEGMENTS*per+1)[0][0]
+    ucs = _path(x, dark, SEGMENTS*per+1)
     ok = _oklab(cam.to_linear(ucs))
     nodes = ok[::per]
     slopes = np.gradient(ok, 1/per, axis=0, edge_order=2)[::per]    # per segment
@@ -187,7 +265,7 @@ def _variation(steps):
 def measure(gradient):
     if not isinstance(gradient, Gradient):
         raise ValueError("Supply a huevat gradient")
-    rgb = np.array([gradient.at(i/256) for i in range(257)])
+    rgb = np.array(gradient._samples(257))
     whole = gradient.family in ("sequential", "multihue")
     arms = []
     for part in (rgb,) if whole else (rgb[:129], rgb[128:]):
@@ -213,7 +291,7 @@ def validate(path):
     linear lightness are additional requirements.
     """
     report = validate_gradient(path)
-    coarse = evaluate(np.array([path.at(i/64) for i in range(65)]), "sequential", encoding="u8",
+    coarse = evaluate(np.array(path._samples(257)[::4]), "sequential", encoding="u8",
                       context="filled-fields", background="light")
     moved = lambda c: c["name"].rsplit("/", 1)[-1] in ("speed_cv", "lightness_step_ratio")
     original = [c for c in report["checks"] if c["name"].startswith("u8/") and moved(c)]

@@ -108,7 +108,7 @@ def _color_lightness(color):
 
 
 def _range(gradient):
-    J = cam.from_srgb(np.array([gradient.at(i/256) for i in range(257)]))[:, 0]
+    J = cam.from_srgb(np.array(gradient._samples(257)))[:, 0]
     return float(J.min()), float(J.max())
 
 
@@ -232,7 +232,7 @@ class _Budget:
         return row["typical" if self.kind == "diverging" else "worst"]
 
     def measure(self, gradient):
-        table = np.array([gradient.at(i/1024) for i in range(1025)])
+        table = np.array(gradient._samples(1025))
         return self.reading(_judge(table, self.scale, self.threshold)[1]["normal"])
 
     def met(self, value):

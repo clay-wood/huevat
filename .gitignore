@@ -3,6 +3,7 @@
 .cache/
 __pycache__/
 *.py[cod]
+.DS_Store
 .pytest_cache/
 pytest-cache-files-*/
 *.egg-info/
@@ -27,7 +28,10 @@ artifacts/
 !/tests/test_checker.py
 !/tests/test_designer.py
 !/tests/test_budget.py
+!/tests/test_binning.py
 !/tests/test_display.py
+!/tests/test_studio.py
+!/tests/studio.js
 !/tests/test_muted.py
 
 # Current maintenance commands only. Old builders/profilers are reproducible
@@ -40,6 +44,7 @@ artifacts/
 !/tools/verify.py
 !/tools/build_maps.py
 !/tools/build_julia.py
+!/tools/build_studio.py
 !/tools/run_examples.py
 
 # Galleries and audit reports of 0.1.0. Nothing uses them now; most are in Git history.

@@ -184,7 +184,7 @@ def separation(rgb):
 
 
 def _screen(path, cycles):
-    rgb = np.array([path.at(i/256) for i in range(257)])
+    rgb = np.array(path._samples(257))
     steps = np.linalg.norm(np.diff(cam.from_srgb(rgb), axis=0), axis=1)
     lab = cam.srgb_to_lab(rgb[::4])
     de = cam.ciede2000(lab[1:], lab[:-1])
@@ -334,14 +334,16 @@ def _arms(hues, J_center, J_end, chroma, u):
     return np.array([J_center, 0, 0])+r[:, None]*direction, rate[:, None]*direction
 
 
-def _strongest(hue, J_center, J_end):
-    """Largest end chroma for which the straight arm stays inside sRGB."""
-    s, low, high = np.linspace(0, 1, 65)[:, None], 0., 90.
+def _strongest(hue, J_center, J_ends):
+    """Largest end chroma, for each end lightness, that keeps the straight arm inside sRGB."""
+    s, J_ends = np.linspace(0, 1, 65)[:, None], np.asarray(J_ends, dtype=float)
+    low, high = np.zeros(len(J_ends)), np.full(len(J_ends), 90.)
     direction = np.array([0, math.cos(hue), math.sin(hue)])
+    along = np.array([J_center, 0, 0])+s*((J_ends-J_center)[:, None, None]*np.array([1, 0, 0]))
     for _ in range(24):
         middle = (low+high)/2
-        arm = np.array([J_center, 0, 0])+s*(np.array([J_end-J_center, 0, 0])+middle*direction)
-        low, high = (middle, high) if _room(arm).min() >= MARGIN else (low, middle)
+        fits = _room((along+s*(middle[:, None, None]*direction)).reshape(-1, 3)).reshape(-1, len(s)).min(axis=1) >= MARGIN
+        low, high = np.where(fits, middle, low), np.where(fits, high, middle)
     return low
 
 
@@ -378,7 +380,7 @@ def validate_diverging(path):
     # Three 8-bit ratios are read at 129 samples instead of 257. At 257 one step
     # is about one 8-bit level, so they measure rounding, not the design. The
     # original readings stay in ``h1_8bit_step_checks``.
-    coarse = evaluate(np.array([path.at(i/128) for i in range(129)]), "diverging", encoding="u8",
+    coarse = evaluate(np.array(path._samples(257)[::2]), "diverging", encoding="u8",
                       context="filled-fields", background="light")
     moved = lambda c: c["name"].rsplit("/", 1)[-1] in ("speed_cv", "lightness_step_ratio", "distance_relative_difference_max")
     u8 = lambda c: c["name"].startswith("u8/") and moved(c)
@@ -413,7 +415,7 @@ def diverging(low, high, center, background, lightness=None):
         J0, ends = (lightness[1], lightness[:1]) if center == "light" else (lightness[0], lightness[1:])
     # The longest arms both hues can display give the most distinct steps. Keep
     # to end lightnesses where the hues are also strong enough to tell apart.
-    options = [(.998*min(_strongest(h, J0, J) for h in hues), float(J)) for J in ends]
+    options = [(.998*float(c), float(J)) for c, J in zip(np.minimum(*(_strongest(h, J0, ends) for h in hues)), ends)]
     distinct = [c for c in options if _apart(hues, J0, c[1], c[0]) >= ARM_SEPARATION_MIN]
     chroma, J1 = max(distinct or options, key=lambda c: math.hypot(c[0], c[1]-J0))
     recipe = _diverging_recipe(hues, J0, J1, chroma, (low, high), background)

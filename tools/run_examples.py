@@ -19,7 +19,7 @@ import warnings
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGES = ROOT/"docs/images"
-PAGES = ("README.md", "examples/README.md", "docs/QUICKSTART.md", "docs/JULIA.md", "docs/METHODS_ROUTE.md", "docs/METHODS_BUDGET.md")
+PAGES = ("README.md", "examples/README.md", "docs/QUICKSTART.md", "docs/JULIA.md", "docs/METHODS_ROUTE.md", "docs/METHODS_BUDGET.md", "docs/METHODS_BINS.md")
 BLOCK = re.compile(r"^```(\w+)\n(.*?)^```\n(?:\s*!\[[^\]]*\]\([^)]*?([\w-]+\.png)\))?", re.S | re.M)
 
 
@@ -37,6 +37,8 @@ def run_python():
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    import webbrowser
+    webbrowser.open = lambda *_, **__: True          # hv.studio() would open a window
     failed, names = [], {}
     here = os.getcwd()
     with tempfile.TemporaryDirectory() as folder, warnings.catch_warnings():

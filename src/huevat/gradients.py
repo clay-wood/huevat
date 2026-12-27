@@ -1,4 +1,5 @@
 """Immutable cubic Oklab gradients and lightweight, validated sampling."""
+from bisect import bisect_left
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 import hashlib
@@ -8,7 +9,7 @@ from types import MappingProxyType
 
 from ._color_names import as_hex
 from ._display import Plottable
-from .space import from_hex, in_gamut, oklab_to_srgb, srgb_to_oklab, distance, to_hex
+from .space import GAMUT_TOLERANCE, encode, from_hex, in_gamut, srgb_to_oklab, distance, to_hex
 
 
 def _freeze(value):
@@ -149,6 +150,23 @@ def _polynomial(coefficients, u):
     return ((coefficients[3]*u + coefficients[2])*u + coefficients[1])*u + coefficients[0]
 
 
+def _color(knots, segments, t):
+    """Encoded sRGB at t in [0, 1]; the arithmetic of ``oklab_to_srgb`` without its input checks."""
+    index = min(max(bisect_left(knots, t)-1, 0), len(knots)-2)
+    u = (t - knots[index]) / (knots[index+1] - knots[index])
+    L, a, b = [_polynomial(c, u) for c in segments[index]]
+    l = (L + .3963377774*a + .2158037573*b)**3
+    m = (L - .1055613458*a - .0638541728*b)**3
+    s = (L - .0894841775*a - 1.291485548*b)**3
+    rgb = (encode(4.0767416621*l - 3.3077115913*m + .2309699292*s),
+           encode(-1.2684380046*l + 2.6097574011*m - .3413193965*s),
+           encode(-.0041960863*l - .7034186147*m + 1.707614701*s))
+    if not (min(rgb) >= -GAMUT_TOLERANCE and max(rgb) <= 1+GAMUT_TOLERANCE):
+        raise ValueError("Recipe evaluation left sRGB gamut; this path cannot be sampled as approved")
+    # Only arithmetic-sized excursions are snapped, after gamut validation.
+    return tuple([min(1., max(0., v)) for v in rgb])
+
+
 def _arc_bound(segments):
     total = 0.
     for segment in segments:
@@ -171,6 +189,7 @@ class Gradient(Plottable):
         object.__setattr__(self, "_discrete_records", _freeze(_thaw(self._discrete_records)))
         if not isinstance(self._report, QualityReport):
             object.__setattr__(self, "_report", QualityReport(self._report))
+        object.__setattr__(self, "_sampled", {})
 
     @property
     def family(self):
@@ -187,27 +206,25 @@ class Gradient(Plottable):
         return self.to_recipe()["sha256"]
 
     def _table(self):
-        return [self.at(i/1024) for i in range(1025)]
+        return self._samples(1025)
 
     def _columns(self):
-        return [self.at(i/511) for i in range(512)]
+        return self._samples(512)
 
     def at(self, t):
         """Return floating-point encoded sRGB; no optimization or channel repair."""
         _finite(t, "t")
         if not 0 <= t <= 1:
             raise ValueError("t must be in [0, 1]")
-        if self._reverse:
-            t = 1 - t
-        knots = self._recipe["knots"]
-        index = min(next((i for i in range(len(knots)-1) if t <= knots[i+1]), len(knots)-2), len(knots)-2)
-        u = (t - knots[index]) / (knots[index+1] - knots[index])
-        lab = tuple(_polynomial(c, u) for c in self._recipe["segments"][index])
-        rgb = oklab_to_srgb(lab)
-        if not in_gamut(rgb):
-            raise ValueError("Recipe evaluation left sRGB gamut; this path cannot be sampled as approved")
-        # Only arithmetic-sized excursions are snapped, after gamut validation.
-        return tuple(min(1., max(0., v)) for v in rgb)
+        return _color(self._recipe["knots"], self._recipe["segments"], 1-t if self._reverse else t)
+
+    def _samples(self, n):
+        """``at`` for n evenly spaced values of t; remembered, because every check starts from it."""
+        if n not in self._sampled:
+            knots, segments = self._recipe["knots"], self._recipe["segments"]
+            positions = [i/(n-1) for i in range(n)]
+            self._sampled[n] = tuple(_color(knots, segments, 1-t if self._reverse else t) for t in positions)
+        return list(self._sampled[n])
 
     def reversed(self):
         return type(self)(self._recipe, self._report, self._discrete_records, not self._reverse)

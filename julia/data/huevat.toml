@@ -4,6 +4,7 @@ created_with = "huevat 0.2.0"
 [maps.cobalt]
 kind = "sequential"
 background = "#ffffff"
+most_bins = 17
 colors = [
   [0.84803, 0.93908, 0.99978],
   [0.84287, 0.93512, 0.99675],
@@ -267,6 +268,7 @@ colors = [
 [maps.cobalt_d]
 kind = "sequential"
 background = "#121212"
+most_bins = 17
 colors = [
   [0.00646, 0.09239, 0.21237],
   [0.00757, 0.09562, 0.21696],
@@ -530,6 +532,7 @@ colors = [
 [maps.indigo]
 kind = "sequential"
 background = "#ffffff"
+most_bins = 17
 colors = [
   [0.86499, 0.89043, 0.99976],
   [0.86072, 0.88644, 0.99691],
@@ -793,6 +796,7 @@ colors = [
 [maps.indigo_d]
 kind = "sequential"
 background = "#121212"
+most_bins = 17
 colors = [
   [0.1128, 0.00646, 0.29096],
   [0.1155, 0.00943, 0.29541],
@@ -1056,6 +1060,7 @@ colors = [
 [maps.orchid]
 kind = "sequential"
 background = "#ffffff"
+most_bins = 18
 colors = [
   [0.96288, 0.92725, 0.9998],
   [0.95875, 0.92274, 0.99663],
@@ -1319,6 +1324,7 @@ colors = [
 [maps.orchid_d]
 kind = "sequential"
 background = "#121212"
+most_bins = 18
 colors = [
   [0.11865, 0.07383, 0.14109],
   [0.12248, 0.0766, 0.14495],
@@ -1582,6 +1588,7 @@ colors = [
 [maps.rose]
 kind = "sequential"
 background = "#ffffff"
+most_bins = 20
 colors = [
   [0.9997, 0.91764, 0.96191],
   [0.99733, 0.91248, 0.958],
@@ -1845,6 +1852,7 @@ colors = [
 [maps.rose_d]
 kind = "sequential"
 background = "#121212"
+most_bins = 20
 colors = [
   [0.13722, 0.07002, 0.10303],
   [0.1419, 0.07242, 0.1058],
@@ -2108,6 +2116,7 @@ colors = [
 [maps.garnet]
 kind = "sequential"
 background = "#ffffff"
+most_bins = 19
 colors = [
   [0.99983, 0.94609, 0.94077],
   [0.99781, 0.94083, 0.93548],
@@ -2371,6 +2380,7 @@ colors = [
 [maps.garnet_d]
 kind = "sequential"
 background = "#121212"
+most_bins = 19
 colors = [
   [0.20294, 0.01395, 0.00646],
   [0.20826, 0.01512, 0.00674],
@@ -2634,6 +2644,7 @@ colors = [
 [maps.ember]
 kind = "sequential"
 background = "#ffffff"
+most_bins = 18
 colors = [
   [0.99975, 0.94156, 0.90918],
   [0.99695, 0.93678, 0.90302],
@@ -2897,6 +2908,7 @@ colors = [
 [maps.ember_d]
 kind = "sequential"
 background = "#121212"
+most_bins = 18
 colors = [
   [0.13318, 0.08036, 0.04693],
   [0.13755, 0.08309, 0.04933],
@@ -3160,6 +3172,7 @@ colors = [
 [maps.gold]
 kind = "sequential"
 background = "#ffffff"
+most_bins = 19
 colors = [
   [0.99979, 0.95834, 0.84302],
   [0.99639, 0.95389, 0.83558],
@@ -3423,6 +3436,7 @@ colors = [
 [maps.gold_d]
 kind = "sequential"
 background = "#121212"
+most_bins = 19
 colors = [
   [0.09122, 0.09596, 0.08597],
   [0.09519, 0.09909, 0.08786],
@@ -3686,6 +3700,7 @@ colors = [
 [maps.verdant]
 kind = "sequential"
 background = "#ffffff"
+most_bins = 18
 colors = [
   [0.86977, 0.99801, 0.90731],
   [0.86459, 0.9939, 0.90247],
@@ -3949,6 +3964,7 @@ colors = [
 [maps.verdant_d]
 kind = "sequential"
 background = "#121212"
+most_bins = 18
 colors = [
   [0.02795, 0.11794, 0.00646],
   [0.03018, 0.12152, 0.00757],
@@ -4212,6 +4228,7 @@ colors = [
 [maps.teal]
 kind = "sequential"
 background = "#ffffff"
+most_bins = 17
 colors = [
   [0.87895, 0.9851, 0.98524],
   [0.87339, 0.98106, 0.98099],
@@ -4475,6 +4492,7 @@ colors = [
 [maps.teal_d]
 kind = "sequential"
 background = "#121212"
+most_bins = 17
 colors = [
   [0.00646, 0.11116, 0.12176],
   [0.00744, 0.11465, 0.12562],
@@ -4738,6 +4756,7 @@ colors = [
 [maps.slate]
 kind = "sequential"
 background = "#ffffff"
+most_bins = 18
 colors = [
   [0.88792, 0.94944, 0.99978],
   [0.88353, 0.94521, 0.9957],
@@ -5001,6 +5020,7 @@ colors = [
 [maps.slate_d]
 kind = "sequential"
 background = "#121212"
+most_bins = 18
 colors = [
   [0.04714, 0.09649, 0.16142],
   [0.05028, 0.09976, 0.16482],
@@ -5265,6 +5285,7 @@ colors = [
 kind = "diverging"
 background = "#ffffff"
 color_vision_safe = false
+most_bins = 9
 color_vision_warnings = ["lightness_difference_max (protan-100, protan-50, protan-80)", "opposite_arm_separation_min (deutan-100, deutan-50, deutan-80, protan-100, protan-50, protan-80)", "distance_relative_difference_max (protan-100, protan-50, protan-80)"]
 colors = [
   [0.01194, 0.4097, 0.64019],
@@ -5530,6 +5551,7 @@ colors = [
 kind = "diverging"
 background = "#121212"
 color_vision_safe = false
+most_bins = 9
 color_vision_warnings = ["lightness_difference_max (protan-100, protan-50, protan-80)", "opposite_arm_separation_min (deutan-100, deutan-50, deutan-80, protan-100, protan-50, protan-80)"]
 colors = [
   [0.37688, 0.71618, 0.99875],
@@ -5795,6 +5817,7 @@ colors = [
 kind = "diverging"
 background = "#ffffff"
 color_vision_safe = false
+most_bins = 9
 color_vision_warnings = ["lightness_difference_max (protan-100, protan-50, protan-80)", "opposite_arm_separation_min (deutan-100, deutan-50, deutan-80, protan-100, protan-50, protan-80)", "distance_relative_difference_max (protan-100, protan-80)"]
 colors = [
   [0.01389, 0.46858, 0.72872],
@@ -6060,6 +6083,7 @@ colors = [
 kind = "diverging"
 background = "#121212"
 color_vision_safe = false
+most_bins = 9
 color_vision_warnings = ["lightness_difference_max (protan-100, protan-50, protan-80)", "opposite_arm_separation_min (deutan-100, deutan-50, deutan-80, protan-100, protan-50, protan-80)", "distance_relative_difference_max (protan-100)"]
 colors = [
   [0.3119, 0.69581, 0.99865],
@@ -6325,6 +6349,7 @@ colors = [
 kind = "diverging"
 background = "#ffffff"
 color_vision_safe = false
+most_bins = 19
 color_vision_warnings = ["lightness_difference_max (protan-100, protan-50, protan-80)", "distance_relative_difference_max (protan-100, protan-80)"]
 colors = [
   [0.13738, 0.27399, 0.50239],
@@ -6590,6 +6615,7 @@ colors = [
 kind = "diverging"
 background = "#121212"
 color_vision_safe = false
+most_bins = 15
 color_vision_warnings = ["lightness_difference_max (protan-100, protan-50, protan-80, tritan-100)", "distance_relative_difference_max (protan-100, protan-50, protan-80)"]
 colors = [
   [0.2744, 0.75171, 0.98472],
@@ -6855,6 +6881,7 @@ colors = [
 kind = "diverging"
 background = "#ffffff"
 color_vision_safe = false
+most_bins = 9
 color_vision_warnings = ["opposite_arm_separation_min (deutan-100, deutan-50, deutan-80, protan-100, protan-50, protan-80, tritan-100)", "lightness_difference_max (protan-100, protan-80)"]
 colors = [
   [0.00894, 0.35883, 0.14241],
@@ -7120,6 +7147,7 @@ colors = [
 kind = "diverging"
 background = "#121212"
 color_vision_safe = false
+most_bins = 9
 color_vision_warnings = ["opposite_arm_separation_min (deutan-100, deutan-50, deutan-80, protan-100, protan-50, protan-80, tritan-100)", "lightness_difference_max (protan-100, protan-80)"]
 colors = [
   [0.54943, 0.89059, 0.59805],
@@ -7385,6 +7413,7 @@ colors = [
 kind = "diverging"
 background = "#ffffff"
 color_vision_safe = false
+most_bins = 9
 color_vision_warnings = ["opposite_arm_separation_min (tritan-100)"]
 colors = [
   [0.46101, 0.36573, 0.64084],
@@ -7650,6 +7679,7 @@ colors = [
 kind = "diverging"
 background = "#121212"
 color_vision_safe = false
+most_bins = 9
 color_vision_warnings = ["opposite_arm_separation_min (tritan-100)"]
 colors = [
   [0.7759, 0.661, 0.99894],
@@ -7915,6 +7945,7 @@ colors = [
 kind = "diverging"
 background = "#ffffff"
 color_vision_safe = false
+most_bins = 9
 color_vision_warnings = ["opposite_arm_separation_min (deutan-100, deutan-50, deutan-80, protan-100, protan-50, protan-80, tritan-100)", "lightness_difference_max (protan-100, protan-80)"]
 colors = [
   [0.14143, 0.32988, 0.00766],
@@ -8180,6 +8211,7 @@ colors = [
 kind = "diverging"
 background = "#121212"
 color_vision_safe = false
+most_bins = 9
 color_vision_warnings = ["opposite_arm_separation_min (deutan-100, deutan-50, deutan-80, protan-100, protan-50, protan-80, tritan-100)", "lightness_difference_max (protan-100, protan-50, protan-80)"]
 colors = [
   [0.56955, 0.80721, 0.42751],
@@ -8445,6 +8477,7 @@ colors = [
 kind = "diverging"
 background = "#ffffff"
 color_vision_safe = false
+most_bins = 9
 color_vision_warnings = ["opposite_arm_separation_min (protan-100, protan-50, protan-80, tritan-100)", "lightness_difference_max (protan-100, protan-80)"]
 colors = [
   [0.26764, 0.30247, 0.58792],
@@ -8710,6 +8743,7 @@ colors = [
 kind = "diverging"
 background = "#121212"
 color_vision_safe = false
+most_bins = 9
 color_vision_warnings = ["opposite_arm_separation_min (protan-100, protan-50, protan-80, tritan-100)", "lightness_difference_max (protan-100, protan-80)"]
 colors = [
   [0.61183, 0.65573, 0.99877],
@@ -8975,6 +9009,7 @@ colors = [
 kind = "sequential"
 background = "#121212"
 color_vision_safe = true
+most_bins = 22
 colors = [
   [0.10521, 0.07297, 0.17208],
   [0.10989, 0.0745, 0.17919],
@@ -9239,6 +9274,7 @@ colors = [
 kind = "sequential"
 background = "#121212"
 color_vision_safe = true
+most_bins = 20
 colors = [
   [0.13436, 0.07419, 0.096],
   [0.1399, 0.07633, 0.09762],
@@ -9503,6 +9539,7 @@ colors = [
 kind = "sequential"
 background = "#121212"
 color_vision_safe = true
+most_bins = 21
 colors = [
   [0.14701, 0.03663, 0.18155],
   [0.15093, 0.03817, 0.1888],
@@ -9767,6 +9804,7 @@ colors = [
 kind = "sequential"
 background = "#121212"
 color_vision_safe = true
+most_bins = 22
 colors = [
   [0.05919, 0.10568, 0.09967],
   [0.06604, 0.10833, 0.10076],
@@ -10031,6 +10069,7 @@ colors = [
 kind = "sequential"
 background = "#121212"
 color_vision_safe = true
+most_bins = 19
 colors = [
   [0.03323, 0.04925, 0.01292],
   [0.03686, 0.05311, 0.01436],
@@ -10295,6 +10334,7 @@ colors = [
 kind = "sequential"
 background = "#121212"
 color_vision_safe = false
+most_bins = 24
 color_vision_warnings = ["lightness_step_ratio (protan-100, protan-80)", "feature_gain (protan-100, protan-80)", "grayscale_feature_gain (protan-100, protan-80)"]
 colors = [
   [0.06901, 0.09089, 0.15593],
@@ -10560,6 +10600,7 @@ colors = [
 kind = "diverging"
 background = "#ffffff"
 color_vision_safe = false
+most_bins = 17
 color_vision_warnings = ["lightness_difference_max (protan-100, protan-50, protan-80)", "distance_relative_difference_max (protan-100, protan-80)"]
 colors = [
   [0.0201, 0.02399, 0.77695],
@@ -10825,6 +10866,7 @@ colors = [
 kind = "diverging"
 background = "#ffffff"
 color_vision_safe = false
+most_bins = 21
 color_vision_warnings = ["lightness_difference_max (protan-100, protan-50, protan-80)", "distance_relative_difference_max (protan-100, protan-80)", "speed_cv (protan-100)"]
 colors = [
   [0.04521, 0.27215, 0.31651],
@@ -11090,6 +11132,7 @@ colors = [
 kind = "diverging"
 background = "#121212"
 color_vision_safe = false
+most_bins = 9
 color_vision_warnings = ["lightness_difference_max (protan-100, protan-50, protan-80)", "opposite_arm_separation_min (deutan-100, deutan-50, deutan-80, protan-100, protan-50, protan-80)", "distance_relative_difference_max (protan-100, protan-80)"]
 colors = [
   [0.01295, 0.92716, 0.75049],
@@ -11355,6 +11398,7 @@ colors = [
 kind = "diverging"
 background = "#121212"
 color_vision_safe = false
+most_bins = 15
 color_vision_warnings = ["lightness_difference_max (protan-100, protan-50, protan-80)", "distance_relative_difference_max (protan-100, protan-50, protan-80)"]
 colors = [
   [0.24678, 0.88817, 0.99302],
@@ -11620,6 +11664,7 @@ colors = [
 kind = "sequential"
 background = "#121212"
 color_vision_safe = true
+most_bins = 26
 colors = [
   [0.12239, 0.07397, 0.12183],
   [0.12377, 0.07728, 0.13054],
@@ -11884,6 +11929,7 @@ colors = [
 kind = "sequential"
 background = "#121212"
 color_vision_safe = true
+most_bins = 28
 colors = [
   [0.01292, 0.10579, 0.14832],
   [0.01761, 0.10802, 0.1557],
@@ -12148,6 +12194,7 @@ colors = [
 kind = "sequential"
 background = "#121212"
 color_vision_safe = false
+most_bins = 27
 color_vision_warnings = ["lightness_order (deutan-100, deutan-50, deutan-80, protan-100, protan-50, protan-80, tritan-100)", "feature_gain (deutan-100, deutan-80, protan-100, protan-50, protan-80)", "grayscale_feature_gain (protan-100, protan-50, protan-80)", "lightness_step_ratio (deutan-100, deutan-80, protan-100, protan-80)"]
 colors = [
   [0.03983, 0.10219, 0.15113],
@@ -12413,6 +12460,7 @@ colors = [
 kind = "diverging"
 background = "#ffffff"
 color_vision_safe = false
+most_bins = 35
 color_vision_warnings = ["lightness_difference_max (protan-100, protan-50, protan-80)", "distance_relative_difference_max (protan-100, protan-50, protan-80)", "opposite_arm_separation_min (deutan-100, deutan-80)"]
 colors = [
   [0.3727, 0.01377, 0.40733],
@@ -12678,6 +12726,7 @@ colors = [
 kind = "diverging"
 background = "#121212"
 color_vision_safe = false
+most_bins = 11
 color_vision_warnings = ["lightness_difference_max (protan-100, protan-50, protan-80, tritan-100)", "distance_relative_difference_max (deutan-100, deutan-50, deutan-80, protan-100, protan-50, protan-80)", "opposite_arm_separation_min (deutan-100, deutan-80, protan-100, protan-80)", "lightness_step_ratio (protan-100, tritan-100)", "lightness_order (tritan-100)", "feature_gain (tritan-100)", "grayscale_feature_gain (tritan-100)"]
 colors = [
   [0.82262, 0.93608, 0.2322],
@@ -12971,6 +13020,7 @@ colors = [
 kind = "cyclic"
 background = "#ffffff"
 color_vision_safe = true
+most_bins = 51
 colors = [
   [0.12304, 0.00171, 0.09261],
   [0.12087, 0.00242, 0.0998],
@@ -13235,6 +13285,7 @@ colors = [
 kind = "cyclic"
 background = "#ffffff"
 color_vision_safe = false
+most_bins = 49
 colors = [
   [0.99719, 0.40179, 0.49385],
   [0.99544, 0.40515, 0.48083],

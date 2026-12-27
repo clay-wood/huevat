@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If huevat's colors are in a figure you publish, please cite it as below."
+type: software
+title: "huevat: colormaps with even perceptual steps"
+authors:
+  - family-names: Wood
+    given-names: Clay
+version: 0.2.0
+date-released: '2026-12-27'
+license: MIT
+url: "https://github.com/clay-wood/huevat"
+repository-code: "https://github.com/clay-wood/huevat"

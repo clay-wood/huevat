@@ -67,20 +67,34 @@ def _reach(ucs, threshold):
     n = len(ucs)
     points = np.linspace(0, n-1, POINTS).round().astype(int)
     ends = np.full((POINTS, 2), np.nan)
-    for row, i in enumerate(points):
-        away = np.linalg.norm(ucs-ucs[i], axis=1)
-        for side, line in enumerate((away[i::-1], away[i:])):
-            hit = np.flatnonzero(line >= threshold)
-            if len(hit):
-                k = hit[0]
-                before = line[k-1]
-                ends[row, side] = (k-1+(threshold-before)/(line[k]-before))/(n-1)
+    pending = [(points, np.arange(POINTS), side) for side in (0, 1)]
+    width = 128                 # most colors differ within a short stretch, so look there first
+    while pending:
+        later = []
+        for start, rows, side in pending:
+            steps = np.arange(width)
+            at = start[:, None]+(steps if side else -steps)
+            inside = (at >= 0) & (at < n)
+            line = np.linalg.norm(ucs[np.clip(at, 0, n-1)]-ucs[start][:, None], axis=2)
+            far = (line >= threshold) & inside
+            hit = far.any(axis=1)
+            k, found = far.argmax(axis=1)[hit], np.flatnonzero(hit)
+            before = line[found, k-1]
+            ends[rows[hit], side] = (k-1+(threshold-before)/(line[found, k]-before))/(n-1)
+            again = ~hit & inside[:, -1]
+            if again.any():
+                later.append((start[again], rows[again], side))
+        pending, width = later, width*4
     return points/(n-1), ends
 
 
 def _changes(ucs, scale, threshold):
     """Smallest visible change in data units along the map; the larger of up and down."""
     at, ends = _reach(ucs, threshold)
+    return _in_data(at, ends, scale)
+
+
+def _in_data(at, ends, scale):
     here = scale.value(at)
     down = here-scale.value(at-ends[:, 0])
     up = scale.value(at+ends[:, 1])-here
@@ -146,7 +160,7 @@ def _finer(kind, scale, threshold, target):
     return (enough[-1] if enough else options[0]) if options else None
 
 
-_LENGTHS = {}
+_LENGTHS = {}                   # what each built-in map can show, per threshold
 
 
 def stored_options(kind, scale, threshold=THRESHOLD, background="light"):
@@ -157,11 +171,12 @@ def stored_options(kind, scale, threshold=THRESHOLD, background="light"):
     result = []
     for name in gradient_names(family=kind):
         key = name+("_d" if background == "dark" and gradient_info(name)["group"] == "everyday" else "")
-        if key not in _LENGTHS:
+        if (key, threshold) not in _LENGTHS:
             g = gradient(key)
-            _LENGTHS[key] = np.array([g.at(i/256) for i in range(257)]), bool(g.report.get("color_vision_safe", True))
-        rgb, safe = _LENGTHS[key]
-        _, change = _changes(cam.from_srgb(_resample(rgb, FINE)), scale, threshold)
+            ucs = cam.from_srgb(_resample(np.array(g._samples(257)), FINE))
+            _LENGTHS[key, threshold] = *_reach(ucs, threshold), bool(g.report.get("color_vision_safe", True))
+        *reach, safe = _LENGTHS[key, threshold]
+        _, change = _in_data(*reach, scale)
         result.append({"name": key, "typical": float(np.median(change)), "worst": float(change.max()), "color_vision_safe": safe})
     return sorted(result, key=lambda o: o["typical"])
 

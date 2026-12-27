@@ -4,19 +4,36 @@ try:
 except ImportError:
     raise ImportError("Checking a design requires huevat[design]") from None
 
-from ._certify import certify
+from ._certify import _CONE, _RGB, certify
 from .categorical import RECIPE_VERSION, check_recipe
-from .evaluation import evaluate, condition_colors, _lab
+from .evaluation import evaluate, condition_colors, contrasts, _lab
 from .gradients import fingerprint
-from .space import from_hex, srgb_to_oklab, distance, contrast, to_hex
+from .space import GAMUT_TOLERANCE, from_hex, srgb_to_oklab, distance, to_hex
 
 ALGORITHM_VERSION = "h2-ordered-v1"
+_CONE_FROM_LAB, _RGB_FROM_CONE = np.array(_CONE), np.array(_RGB)
+
+
+def _dense(gradient, n):
+    """``gradient.at`` for n evenly spaced values of t, as an array."""
+    knots, segments = np.array(gradient._recipe["knots"]), np.array(gradient._recipe["segments"])
+    t = np.linspace(0, 1, n)
+    t = 1-t if gradient._reverse else t
+    index = np.clip(np.searchsorted(knots, t)-1, 0, len(knots)-2)
+    u = ((t-knots[index])/(knots[index+1]-knots[index]))[:, None]
+    c = segments[index]
+    lab = ((c[..., 3]*u+c[..., 2])*u+c[..., 1])*u+c[..., 0]
+    linear = (lab@_CONE_FROM_LAB.T)**3@_RGB_FROM_CONE.T
+    rgb = np.where(linear <= .0031308, 12.92*linear, 1.055*np.maximum(linear, .0031308)**(1/2.4)-.055)
+    if not (rgb.min() >= -GAMUT_TOLERANCE and rgb.max() <= 1+GAMUT_TOLERANCE):
+        raise ValueError("Recipe evaluation left sRGB gamut; this path cannot be sampled as approved")
+    return np.clip(rgb, 0, 1)
 
 
 def validate_gradient(gradient):
     """Apply unchanged H1 profiles to float/u8 paths, plus continuous checks."""
     certificate = certify(dict(gradient._recipe))
-    rgb = np.array([gradient.at(i/256) for i in range(257)])
+    rgb = np.array(gradient._samples(257))
     # H1 thresholds are background-independent except mark contrast. Preserve
     # the original evaluator and explicitly replace only that measured gate
     # when an arbitrary background is supplied.
@@ -32,7 +49,7 @@ def validate_gradient(gradient):
             item = dict(criterion)
             item["name"] = encoding + "/" + item["name"]
             if criterion["name"] == "background_contrast":
-                item["measured"] = min(contrast(row, gradient.background) for row in values)
+                item["measured"] = min(contrasts(values, gradient.background))
                 item["passed"] = item["measured"] >= item["threshold"]
             checks.append(item)
         summaries[encoding] = {condition: {
@@ -43,7 +60,7 @@ def validate_gradient(gradient):
         } for condition,data in result["conditions"].items()}
     # Denser unquantized audit catches between-grid gamut/order anomalies. The
     # H1 local-step thresholds remain attached to their fixed 257-sample grid.
-    dense = np.array([gradient.at(i/4096) for i in range(4097)])
+    dense = _dense(gradient, 4097)
     dense_order = True
     for condition in ("normal", "protan-50", "protan-80", "protan-100", "deutan-50", "deutan-80", "deutan-100", "tritan-100"):
         lab = _lab(condition_colors(dense, condition)[0])
@@ -80,7 +97,7 @@ def validate_categorical(recipe):
     for encoding in ("float", "u8"):
         r = evaluate(rgb, "categorical", context="data-marks", background="light", encoding=encoding)
         values = rgb if encoding == "float" else np.rint(rgb*255)/255
-        r["background_contrast"] = [contrast(row,bg) for row in values]
+        r["background_contrast"] = contrasts(values, bg)
         for c in r["criteria"]:
             if c["name"] == "background_contrast":
                 c["measured"] = min(r["background_contrast"])

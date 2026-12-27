@@ -52,4 +52,4 @@ def test_readme_pictures_and_names_exist():
     pictures = set(re.findall(r"docs/images/([\w-]+\.png)|\.\./docs/images/([\w-]+\.png)", text))
     assert len(pictures) > 10 and all((root/"docs/images"/(a or b)).is_file() for a, b in pictures)
     for name in re.findall(r'huevat\.([a-z_]+)"', text)+re.findall(r"huevat\(:([a-z_]+)\)", text):
-        assert name in ("categorical", "phase", "rust") or huevat.gradient(name)
+        assert name in ("categorical", "phase", "rust", "my_map") or huevat.gradient(name)

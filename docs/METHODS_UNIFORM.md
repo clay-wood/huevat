@@ -30,7 +30,14 @@ with seven knots. Constraints: the path passes through the requested color at
 the t fixed by its lightness, and stays inside sRGB. The cost prefers slow
 turning, constant Oklab hue, no more chroma than the requested color, and a
 pale light end. It trades appearance only; evenness is not part of the cost.
-Both turning directions are tried and the result is deterministic.
+Both turning directions are tried.
+
+SLSQP does the search, with exact derivatives of the curve, the cost and the sRGB limit.
+A search is dropped after 250 evaluations, or after 80 if no curve came within 0.001 of
+fitting. In about 3,200 searches that found a curve, none was that far off at 80. The same
+computer always returns the same map. The search is local, so for some vivid colors a
+rounding difference between computers can lead to a visibly different curve that passes the
+same checks. The named gradients are stored, so they never change this way.
 
 Chroma has to rise and fall while speed stays constant, so the curve must turn
 in the (a', b') plane. A slight hue shift along the ramp is therefore inherent.

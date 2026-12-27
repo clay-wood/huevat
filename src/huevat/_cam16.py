@@ -24,6 +24,8 @@ _Z = 1.48+np.sqrt(_N)
 _N_BB = .725*_N**-.2
 _ADAPT = _D*WHITE[1]/(_CAT16@WHITE)+1-_D
 _OPPONENT = np.array([[2, 1, .05], [1, -12/11, 1/11], [1/9, 1/9, -2/9]])
+_FROM_OPPONENT = np.array([[460, 451, 288], [460, -891, -261], [460, -220, -6300]])/1403
+_TO_RGB = XYZ_TO_RGB@_CAT16_INVERSE/_ADAPT      # cone responses, after decompression, to linear sRGB
 VIEWING = {"white": "D65", "Y_b": _Y_B, "L_A": _L_A, "surround": "average", "adaptation": _D}
 
 
@@ -64,6 +66,11 @@ def from_linear(rgb):
 
 def to_linear(ucs):
     """CAM16-UCS to linear sRGB without clipping; out-of-gamut stays visible."""
+    return to_linear_with_slopes(ucs)[0]
+
+
+def to_linear_with_slopes(ucs):
+    """``to_linear``, and a function that returns d(linear)/d(J', a', b') with shape (..., 3, 3)."""
     Jp, ap, bp = np.moveaxis(np.asarray(ucs, dtype=float), -1, 0)
     J = Jp/(1.7-.007*Jp)
     M_ucs, h = np.hypot(ap, bp), np.arctan2(bp, ap)
@@ -74,12 +81,32 @@ def to_linear(ucs):
     cos, sin = np.cos(h), np.sin(h)
     p1 = 50000/13*_N_C*_N_BB*_eccentricity(h)
     # u = R+G+1.05B is itself linear in p2, a and b, so chroma has a closed form.
-    gamma = 23*(p2+.305)*t/(23*p1+11*t*cos+108*t*sin)
-    a, b = gamma*cos, gamma*sin
-    response = np.stack([460*p2+451*a+288*b, 460*p2-891*a-261*b, 460*p2-220*a-6300*b], axis=-1)/1403
+    divisor = 23*p1+11*t*cos+108*t*sin
+    gamma = 23*(p2+.305)*t/divisor
+    response = np.stack([p2, gamma*cos, gamma*sin], axis=-1)@_FROM_OPPONENT.T
     x = np.minimum(np.abs(response), 399.9)
     cone = np.sign(response)*100/_F_L*(27.13*x/(400-x))**(1/.42)
-    return (cone/_ADAPT)@_CAT16_INVERSE.T@XYZ_TO_RGB.T
+    linear = (cone/_ADAPT)@_CAT16_INVERSE.T@XYZ_TO_RGB.T
+
+    def slopes():
+        J_rate, radius = 1.7/(1.7-.007*Jp)**2/np.maximum(J, 1e-12), np.maximum(M_ucs, 1e-9)
+        p2_J = p2/(_C*_Z)*J_rate
+        t_J = -t/1.8*J_rate
+        t_radius = t/.9*np.exp(.0228*M_ucs)/np.maximum(M, 1e-9)
+        gamma_t = 23*(p2+.305)*23*p1/divisor**2
+        gamma_J = gamma_t*t_J+23*t/divisor*p2_J
+        gamma_radius = gamma_t*t_radius
+        gamma_h = -gamma*(23*50000/13*_N_C*_N_BB*-.25*np.sin(h+2)+t*(108*cos-11*sin))/divisor
+        # Along the radius gamma changes by gamma_radius; across it, gamma turns and changes with hue.
+        across_a, across_b = (gamma_h*cos-gamma*sin)/radius, (gamma_h*sin+gamma*cos)/radius
+        zero = np.zeros_like(p2)
+        opponent = np.stack([p2_J, zero, zero,
+                             gamma_J*cos, gamma_radius*cos*cos-across_a*sin, gamma_radius*cos*sin+across_a*cos,
+                             gamma_J*sin, gamma_radius*sin*cos-across_b*sin, gamma_radius*sin*sin+across_b*cos],
+                            axis=-1).reshape(p2.shape+(3, 3))
+        slope = np.where(x < 399.9, np.abs(cone)/.42*400/np.maximum(x*(400-x), 1e-12), 0)
+        return _TO_RGB@(slope[..., None]*(_FROM_OPPONENT@opponent))
+    return linear, slopes
 
 
 def from_srgb(rgb):

@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>huevat studio</title>
+<!-- One self-contained page: no network, no libraries. Open it in any browser, or in VS Code
+     with "Open in Integrated Browser". hv.studio() and Huevat.studio() open it too. -->
+<style>
+  :root { --page: #ffffff; --panel: #f3f3f3; --ink: #1c1c1c; --soft: #5e5e5e; --line: #d0d0d0; --field: #ffffff; --bad: #a32414; color-scheme: light; }
+  :root.dark { --page: #121212; --panel: #1e1e1e; --ink: #ececec; --soft: #a8a8a8; --line: #3c3c3c; --field: #121212; --bad: #ff9a85; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 system-ui, sans-serif; }
+  main { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: 100vh; }
+  aside { background: var(--panel); border-right: 1px solid var(--line); padding: 18px; display: flex; flex-direction: column; gap: 18px; }
+  section { padding: 18px 24px 32px; max-width: 1040px; width: 100%; min-width: 0; }
+  h1 { font-size: 17px; margin: 0; }
+  h2 { font-size: 14px; font-weight: 600; margin: 0 0 6px; }
+  p { margin: 0; }
+  .soft { color: var(--soft); font-size: 13px; }
+  button, select, input, textarea { font: inherit; color: inherit; background: var(--field); border: 1px solid var(--line); border-radius: 5px; padding: 5px 9px; }
+  button { cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--soft); }
+  button:disabled { opacity: .45; cursor: default; }
+  :focus-visible { outline: 2px solid #3f8fe0; outline-offset: 1px; }
+  .pair { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .pair button:first-child { border-radius: 5px 0 0 5px; }
+  .pair button:last-child { border-radius: 0 5px 5px 0; margin-left: -1px; }
+  .pair button[aria-pressed=true] { background: var(--ink); color: var(--page); border-color: var(--ink); }
+  aside select { width: 100%; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { position: relative; width: 45px; text-align: center; font-size: 12px; color: var(--soft); }
+  .chip input { width: 45px; height: 38px; padding: 0; border-radius: 5px; cursor: pointer; display: block; }
+  .chip input::-webkit-color-swatch-wrapper { padding: 0; }
+  .chip input::-webkit-color-swatch { border: 0; border-radius: 4px; }
+  .chip button { position: absolute; top: -7px; right: -7px; width: 19px; height: 19px; line-height: 15px; padding: 0; border-radius: 50%; font-size: 13px; }
+  .add { width: 45px; height: 38px; padding: 0; font-size: 19px; border-style: dashed; }
+  textarea { width: 100%; resize: vertical; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; margin-top: 8px; }
+  .strip { position: relative; margin-bottom: 30px; }
+  .strip canvas { display: block; width: 100%; height: 76px; border-radius: 4px; cursor: copy; }
+  .mark { position: absolute; top: 69px; width: 18px; height: 24px; margin-left: -9px; padding: 0; border: 2px solid var(--page); border-radius: 4px; box-shadow: 0 0 0 1px var(--soft); cursor: ew-resize; touch-action: none; }
+  .views { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; align-items: center; margin: 0 0 22px; }
+  .views button { text-align: left; border-color: transparent; background: none; padding: 2px 6px; margin-left: -6px; }
+  .views button[aria-pressed=true] { background: var(--panel); border-color: var(--line); }
+  .views canvas { width: 100%; height: 20px; border-radius: 3px; display: block; }
+  #picture { width: 100%; display: block; border-radius: 4px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 8px; }
+  .bar h2 { margin: 0; }
+  .bar label, .limits label { display: inline-flex; align-items: center; gap: 6px; }
+  .limits { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 12px 0 10px; }
+  .limits input { width: 82px; }
+  #change { font-size: 16px; }
+  .under { display: flex; gap: 16px; align-items: flex-start; margin-bottom: 16px; }
+  .verdict { flex: 1; min-height: 42px; }
+  .bad { color: var(--bad); }
+  pre { background: var(--field); border: 1px solid var(--line); border-radius: 5px; padding: 9px; margin: 8px 0; overflow-x: auto; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+  #name { width: 100%; margin-bottom: 8px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  [hidden] { display: none !important; }
+  @media (max-width: 860px) { main { grid-template-columns: 236px minmax(0, 1fr); } aside { padding: 14px; } section { padding: 14px 18px; } }
+  @media (max-width: 560px) { main { grid-template-columns: 1fr; } aside { border-right: 0; border-bottom: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<main>
+<aside>
+  <div class="bar" style="justify-content: space-between; margin: 0"><h1>huevat studio</h1><button id="undo" disabled>Undo</button></div>
+  <div><h2 id="kind-label">Kind of map</h2>
+    <div class="pair" role="group" aria-labelledby="kind-label"><button data-family="sequential">Sequential</button><button data-family="diverging">Diverging</button></div></div>
+  <div><h2 id="background-label">Figure background</h2>
+    <div class="pair" role="group" aria-labelledby="background-label"><button data-background="light">Light</button><button data-background="dark">Dark</button></div></div>
+  <div><h2><label for="start">Start from</label></h2><select id="start"></select></div>
+  <div id="colors"></div>
+  <div><h2>Use it</h2>
+    <label class="soft" for="name">Name</label><input id="name" value="my_map" spellcheck="false" autocomplete="off">
+    <div class="pair" role="group" aria-label="Language"><button data-language="python">Python</button><button data-language="julia">Julia</button></div>
+    <pre id="code"></pre>
+    <div class="row"><button id="save">Save file</button><button id="copy">Copy code</button><button id="copy-file">Copy file text</button></div>
+    <p class="soft" id="saved" role="status">Save the file next to your script, then run this code.</p></div>
+</aside>
+<section>
+  <div class="strip" id="strip"><canvas id="map" width="1024" height="1" aria-label="The map. Click to add a color."></canvas></div>
+  <div class="under"><p class="verdict" id="verdict" role="status"></p><button id="reverse" title="Swap the two ends of the map">Reverse</button></div>
+  <div class="views" id="views" role="group" aria-label="Show the picture as seen with"></div>
+  <div class="bar"><h2><label for="example">Preview</label></h2><select id="example"></select><button id="open">Open data…</button><input id="file" type="file" accept=".csv,.tsv,.txt,.dat" hidden><span class="soft" id="note" role="status"></span></div>
+  <canvas id="picture" role="img" aria-label="The data in this map"></canvas>
+  <div class="limits">
+    <label>Lowest <input id="low" inputmode="decimal"></label><label>Highest <input id="high" inputmode="decimal"></label>
+    <label>Unit <input id="unit" placeholder="K"></label><label>Measurement error <input id="error" inputmode="decimal" placeholder="none"></label></div>
+  <p id="change"></p>
+  <p class="soft" id="advice"></p>
+</section>
+</main>
+<script id="given" type="application/json">null</script>
+<script id="maps" type="application/json">{
+"cobalt": {"family": "sequential", "background": "light", "colors": ["#d8efff #85b5d5 #2780b8 #104983 #021836"], "route": "pale blue - blue - near black"},
+"indigo": {"family": "sequential", "background": "light", "colors": ["#dde3ff #9ca7d7 #6370b9 #403792 #1d024a"], "route": "pale lavender - indigo - near black"},
+"orchid": {"family": "sequential", "background": "light", "colors": ["#f6ecff #b8a8d3 #8c69ac #5c3b63 #1e1324"], "route": "pale violet - purple - near black"},
+"rose": {"family": "sequential", "background": "light", "colors": ["#ffeaf5 #de98bf #c2477f #73303f #23121a"], "route": "pale pink - rose - near black"},
+"garnet": {"family": "sequential", "background": "light", "colors": ["#fff1f0 #e49ea0 #c94a5e #8c1005 #340402"], "route": "pale pink - red - near black"},
+"ember": {"family": "sequential", "background": "light", "colors": ["#fff0e8 #d6a886 #b06638 #6a3b2d #22140c"], "route": "pale orange - copper - near black"},
+"gold": {"family": "sequential", "background": "light", "colors": ["#fff4d7 #ccb25e #a76f0c #5d4524 #171816"], "route": "pale yellow - gold - near black"},
+"verdant": {"family": "sequential", "background": "light", "colors": ["#defee7 #8ec29f #488d5c #2a5622 #071e02"], "route": "pale green - green - near black"},
+"teal": {"family": "sequential", "background": "light", "colors": ["#e0fbfb #88c0bd #1f8c90 #0f535d #021c1f"], "route": "pale aqua - teal - near black"},
+"slate": {"family": "sequential", "background": "light", "colors": ["#e2f2ff #a1b3c2 #697d8e #3a4b5d #0c1929"], "route": "pale gray - blue gray - near black"},
+"balance": {"family": "diverging", "background": "light", "colors": ["#adbbc9 #6f91b2 #0368a3", "#cfb1ab #b77c70 #9a4634"], "route": "blue - gray - brick red"},
+"balance_red": {"family": "diverging", "background": "light", "colors": ["#b2c1d0 #769cc0 #0477ba", "#d6b6b5 #c48482 #af4e4f"], "route": "blue - gray - red"},
+"balance_deep": {"family": "diverging", "background": "light", "colors": ["#7ab8cf #237fc4 #234680", "#e2997f #d0420f #841424"], "route": "navy - blue - gray - red - dark red"},
+"estuary": {"family": "diverging", "background": "light", "colors": ["#a3b5a4 #618865 #025c24", "#b9aaba #916f94 #6a3173"], "route": "green - gray - purple"},
+"regalia": {"family": "diverging", "background": "light", "colors": ["#bfbacb #998cb4 #765da3", "#c9bba3 #ab905d #8c6502"], "route": "purple - gray - gold"},
+"meadow": {"family": "diverging", "background": "light", "colors": ["#a5b39c #668355 #245402", "#c0a5af #9c677d #75244d"], "route": "green - gray - magenta"},
+"harvest": {"family": "diverging", "background": "light", "colors": ["#b0b2c4 #7b80a8 #444d96", "#c7ae9d #a77754 #814102"], "route": "indigo - gray - orange"},
+"aurora": {"family": "sequential", "background": "dark", "colors": ["#1a132c #3213b6 #066fa3 #15a893 #56e243 #f5fe98"], "route": "near black - blue - teal - green - pale yellow"},
+"kiln": {"family": "sequential", "background": "dark", "colors": ["#221319 #6e2225 #c2062b #e8650a #fbb017 #fff8ba"], "route": "near black - red - orange - cream"},
+"tidepool": {"family": "sequential", "background": "dark", "colors": ["#250a2e #450daa #0362d2 #08a1ca #75d4c4 #f2f9df"], "route": "dark plum - blue - cyan - pale green"},
+"foxglove": {"family": "sequential", "background": "dark", "colors": ["#0b1c18 #164b2f #3b6d8d #987bf1 #fb9be0 #fff2ed"], "route": "near black - deep green - slate blue - violet - pale pink"},
+"firefly": {"family": "sequential", "background": "dark", "colors": ["#0b0c01 #454510 #7d7d25 #b8b83b #fdfd54"], "route": "black - olive - bright yellow"},
+"nebula": {"family": "sequential", "background": "dark", "colors": ["#121728 #172aaa #9003e3 #de59af #fda697 #f9f8c8"], "route": "navy - violet - magenta - peach - cream"},
+"sunrise": {"family": "diverging", "background": "light", "colors": ["#95c5cb #239bc5 #0365bb #0703c7", "#d2b784 #c6792a #ac3806 #770325"], "route": "blue - gray - orange - dark red"},
+"hummingbird": {"family": "diverging", "background": "light", "colors": ["#98b559 #08805a #08464e", "#e18ba0 #b60da3 #4d089b"], "route": "deep teal - green - gray - pink - violet"},
+"geode": {"family": "diverging", "background": "dark", "colors": ["#394968 #157aa9 #03b0bb #02ecc1", "#583f5d #a34e89 #e37486 #ffb99b"], "route": "aqua - blue - charcoal - plum - peach"},
+"bonfire": {"family": "diverging", "background": "dark", "colors": ["#4b426e #4b61e7 #05a4ff #44e2ff", "#6c373e #c13c35 #eb7805 #ffc104"], "route": "sky blue - violet blue - charcoal - red - amber"},
+"oil_slick": {"family": "sequential", "background": "dark", "colors": ["#1f131f #0b2e50 #044a44 #435e1a #865f1b #a9666a #a084ba #80abe0 #74d1d7 #bce7b5 #fff3e1"], "route": "near black - teal - olive - rose - sky blue - cream"},
+"supernova": {"family": "sequential", "background": "dark", "colors": ["#031b26 #401f5c #80213b #8e5206 #6f8725 #1aae93 #56c1f4 #d7cafe #fdf2ef"], "route": "navy - plum - olive - green - cyan - pale pink"},
+"jawbreaker": {"family": "sequential", "background": "dark", "colors": ["#0a1a27 #2d2454 #1715c2 #722d9b #a63676 #c1583e #c38310 #a9b11a #82d698 #99e9eb #f4f4ff"], "route": "navy - purple - red - ochre - mint - pale blue"},
+"mantis_shrimp": {"family": "diverging", "background": "light", "colors": ["#e1d9b1 #abcfa0 #69c5a2 #03b3b1 #2699b8 #0481c6 #3462cb #4939d8 #5d239c #5f0368", "#e3d1e2 #eeaebf #d69eac #d58289 #bc756b #aa6729 #93591a #7a5004 #4f4b16 #343f03"], "route": "purple - blue - teal - gray - pink - brown - dark olive"},
+"black_hole": {"family": "diverging", "background": "dark", "colors": ["#3e2f3d #403e60 #454693 #344dd2 #066ccd #0784be #0599b6 #14aeac #2ec39d #56d782 #8ee759 #d2ef3d", "#323246 #4c3766 #6f3184 #981b93 #be0485 #df0469 #fa2345 #ff5a3b #f98450 #f8a453 #ffc037 #f2e06e"], "route": "lime - teal - blue - charcoal - magenta - orange - yellow"}
+}</script>
+<script id="core">
+// ---- Color ----------------------------------------------------------------
+// CAM16-UCS under the same viewing conditions as src/huevat/_cam16.py.
+const inverse = m => {
+  const [[a, b, c], [d, e, f], [g, h, i]] = m, D = a*(e*i-f*h)-b*(d*i-f*g)+c*(d*h-e*g);
+  return [[e*i-f*h, c*h-b*i, b*f-c*e], [f*g-d*i, a*i-c*g, c*d-a*f], [d*h-e*g, b*g-a*h, a*e-b*d]].map(r => r.map(v => v/D));
+};
+const times = (m, v) => m.map(r => r[0]*v[0]+r[1]*v[1]+r[2]*v[2]);
+const product = (a, b) => a.map(r => [0, 1, 2].map(j => r[0]*b[0][j]+r[1]*b[1][j]+r[2]*b[2][j]));
+
+const RGB_TO_XYZ = [[.4123907992659595, .357584339383878, .1804807884018343],
+  [.21263900587151036, .715168678767756, .07219231536073371],
+  [.01933081871559185, .11919477979462599, .9505321522496606]].map(r => r.map(v => 100*v));
+const CAT16 = [[.401288, .650173, -.051461], [-.250268, 1.204414, .045854], [-.002079, .048952, .953127]];
+const WHITE = RGB_TO_XYZ.map(r => r[0]+r[1]+r[2]);
+const L_A = 64/(5*Math.PI), K = 1/(5*L_A+1);
+const F_L = .2*K**4*(5*L_A)+.1*(1-K**4)**2*Math.cbrt(5*L_A);
+const N = 20/WHITE[1], CZ = .69*(1.48+Math.sqrt(N)), N_BB = .725*N**-.2;
+const ADAPT = times(CAT16, WHITE).map(v => WHITE[1]/v);
+const TO_CONE = product(CAT16, RGB_TO_XYZ).map((r, i) => r.map(v => v*ADAPT[i]));
+const FROM_CONE = inverse(TO_CONE);
+const CHROMA = (1.64-.29**N)**.73*F_L**.25;
+const compress = v => { const x = (F_L*Math.abs(v)/100)**.42; return 400*Math.sign(v)*x/(x+27.13); };
+const A_WHITE = (([r, g, b]) => (2*r+g+.05*b)*N_BB)(times(TO_CONE, [1, 1, 1]).map(compress));
+
+const linearize = c => c <= .04045 ? c/12.92 : ((c+.055)/1.055)**2.4;
+const encode = c => c <= .0031308 ? 12.92*c : 1.055*c**(1/2.4)-.055;
+const clip = (v, lo = 0, hi = 1) => v < lo ? lo : v > hi ? hi : v;
+
+function linearToUcs(rgb) {
+  const [r, g, b] = times(TO_CONE, rgb).map(compress);
+  const a = r-12/11*g+b/11, bb = (r+g-2*b)/9, h = Math.atan2(bb, a);
+  const J = 100*Math.max((2*r+g+.05*b)*N_BB/A_WHITE, 0)**CZ;
+  const t = 50000/13*N_BB*.25*(Math.cos(h+2)+3.8)*Math.hypot(a, bb)/(r+g+1.05*b+.305);
+  const M = Math.log1p(.0228*t**.9*Math.sqrt(J/100)*CHROMA)/.0228;
+  return [1.7*J/(1+.007*J), M*Math.cos(h), M*Math.sin(h)];
+}
+// Writes linear sRGB at out[o..o+2] without clipping, so colors outside sRGB stay visible.
+function ucsToLinear(Jp, ap, bp, out, o) {
+  const J = Math.max(Jp/(1.7-.007*Jp), 1e-12)/100, m = Math.sqrt(ap*ap+bp*bp);
+  const t = (Math.expm1(.0228*m)/.0228/(Math.sqrt(J)*CHROMA))**(1/.9);
+  const p2 = A_WHITE*J**(1/CZ)/N_BB, c = m > 0 ? ap/m : 1, s = m > 0 ? bp/m : 0;
+  const p1 = 50000/13*N_BB*.25*(c*-.4161468365471424-s*.9092974268256817+3.8);   // cos(h+2)
+  const g = 23*(p2+.305)*t/(23*p1+11*t*c+108*t*s), a = g*c, b = g*s;
+  const cone = v => {
+    const r = v/1403, x = Math.min(Math.abs(r), 399.9);
+    return Math.sign(r)*100/F_L*(27.13*x/(400-x))**(1/.42);
+  };
+  const R = cone(460*p2+451*a+288*b), G = cone(460*p2-891*a-261*b), B = cone(460*p2-220*a-6300*b);
+  for (let i = 0; i < 3; i++) out[o+i] = FROM_CONE[i][0]*R+FROM_CONE[i][1]*G+FROM_CONE[i][2]*B;
+}
+const LMS = [[.4122214708, .5363325363, .0514459929], [.2119034982, .6806995451, .1073969566], [.0883024619, .2817188376, .6299787005]];
+const LAB = [[.2104542553, .793617785, -.0040720468], [1.9779984951, -2.428592205, .4505937099], [.0259040371, .7827717662, -.808675766]];
+const CONE = [[1, .3963377774, .2158037573], [1, -.1055613458, -.0638541728], [1, -.0894841775, -1.291485548]];
+const RGB = [[4.0767416621, -3.3077115913, .2309699292], [-1.2684380046, 2.6097574011, -.3413193965], [-.0041960863, -.7034186147, 1.707614701]];
+const linearToLab = rgb => times(LAB, times(LMS, rgb.map(v => Math.max(v, 0))).map(Math.cbrt));
+const labToRgb = lab => times(RGB, times(CONE, lab).map(v => v**3)).map(v => clip(encode(clip(v))));
+
+const parseHex = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i+2), 16)/255);
+const toHex = rgb => "#"+rgb.map(v => Math.round(255*v).toString(16).padStart(2, "0")).join("");
+const hexToUcs = hex => linearToUcs(parseHex(hex).map(linearize));
+
+// Machado et al. (2009) simulation in linear sRGB, by deficiency and severity.
+const SEEN = {
+  "protan-50": [[.458064, .679578, -.137642], [.092785, .846313, .060902], [-.007494, -.016807, 1.024301]],
+  "protan-80": [[.259411, .923008, -.18242], [.110296, .80434, .085364], [-.006276, -.034346, 1.040622]],
+  "protan-100": [[.152286, 1.052583, -.204868], [.114503, .786281, .099216], [-.003882, -.048116, 1.051998]],
+  "deutan-50": [[.547494, .607765, -.155259], [.181692, .781742, .036566], [-.01041, .027275, .983136]],
+  "deutan-80": [[.422823, .781057, -.203881], [.245752, .709602, .044646], [-.011843, .037423, .974421]],
+  "deutan-100": [[.367322, .860646, -.227968], [.280085, .672501, .047413], [-.01182, .04294, .968881]],
+  "tritan-100": [[1.255528, -.076749, -.178779], [-.078411, .930809, .147602], [.004733, .691367, .3039]],
+};
+function seenAs(rgb, vision) {              // encoded sRGB in and out
+  if (vision === "normal") return rgb;
+  const linear = rgb.map(linearize);
+  if (vision === "gray") return Array(3).fill(encode(.2126*linear[0]+.7152*linear[1]+.0722*linear[2]));
+  return times(SEEN[vision], linear).map(v => encode(clip(v)));
+}
+
+// ---- Solver ---------------------------------------------------------------
+// The path of src/huevat/_route_design.py: J' is linear and the speed in (a', b') is
+// constant, so the steps are even whatever the shape. Only the heading is solved for.
+// The cost is a sum of squares, so this uses damped least squares, with an augmented
+// Lagrangian for the sRGB limits, where the Python version uses SLSQP.
+const MARGIN = 1e-3, STARTS = [.5, .25, .8], TURNING = [1, 4, 16, 64], SMALLEST_SPAN = 30;
+const CENTER = {light: 95, dark: 18}, PAUSE = 5e-4;
+
+// x = [a0, b0, heading, speed, turning rates...]; fills path (J', a', b') and turning.
+function trace(x, start, end, n, path, turning) {
+  const knots = x.length-4, h = 1/(n-1);
+  let theta = x[2], a = x[0], b = x[1], last = 0, cos = 0, sin = 0;
+  for (let i = 0; i < n; i++) {
+    const p = i*h*(knots-1), k = Math.min(Math.floor(p), knots-2), turn = x[4+k]+(p-k)*(x[5+k]-x[4+k]);
+    if (i) theta += (turn+last)*h/2;
+    const c = Math.cos(theta), s = Math.sin(theta);
+    if (i) { a += x[3]*(c+cos)*h/2; b += x[3]*(s+sin)*h/2; }
+    path[3*i] = start+(end-start)*i*h; path[3*i+1] = a; path[3*i+2] = b;
+    if (turning) turning[i] = turn;
+    last = turn; cos = c; sin = s;
+  }
+}
+
+class Curve {
+  constructor(points, start, end, stiffness, centered) {
+    Object.assign(this, {start, end, centered});
+    this.targets = points.map(p => ({at: clip((p[0]-start)/(end-start)), a: p[1], b: p[2]})).sort((p, q) => p.at-q.at);
+    const many = points.length > 6;
+    this.knots = many ? 15 : 7;
+    this.n = many ? 129 : 97;
+    this.stiffness = (many ? .0002 : .0015)*stiffness;
+    this.path = new Float64Array(3*this.n); this.turning = new Float64Array(this.n); this.linear = new Float64Array(3*this.n);
+  }
+  residuals(x, path, res) {                 // their squares sum to the cost
+    const {n, turning, targets} = this;
+    trace(x, this.start, this.end, n, path, turning);
+    let k = 0;
+    for (const t of targets) {
+      const w = t.at*(n-1), i = Math.min(Math.floor(w), n-2), f = w-i;
+      res[k++] = (path[3*i+1]*(1-f)+path[3*i+4]*f-t.a)/20;
+      res[k++] = (path[3*i+2]*(1-f)+path[3*i+5]*f-t.b)/20;
+    }
+    const w = Math.sqrt(this.stiffness/n);
+    for (let i = 0; i < n; i++) res[k++] = w*turning[i];
+  }
+  evaluate(x, res, room) {                  // room is what is left to the sRGB limits
+    const {n, path, linear} = this;
+    this.residuals(x, path, res);
+    for (let i = 0; i < n; i++) ucsToLinear(path[3*i], path[3*i+1], path[3*i+2], linear, 3*i);
+    for (let i = 0; i < 3*n; i++) {
+      const v = Number.isNaN(linear[i]) ? -1 : linear[i];
+      room[i] = v-MARGIN; room[3*n+i] = 1-MARGIN-v;
+    }
+  }
+  // Slopes by forward differences. Lightness is fixed at every point, so two extra colors
+  // per point give the slope of the sRGB limits for every parameter.
+  slopes(x, free, res, J, C) {
+    const {n, path, linear} = this, h = 1e-6, moved = new Float64Array(3*n), r = new Float64Array(res.length);
+    const da = new Float64Array(3*n), db = new Float64Array(3*n), flat = i => Number.isNaN(linear[i]);
+    trace(x, this.start, this.end, n, path);
+    for (let i = 0; i < 3*n; i += 3) {
+      ucsToLinear(path[i], path[i+1], path[i+2], linear, i);
+      ucsToLinear(path[i], path[i+1]+h, path[i+2], da, i);
+      ucsToLinear(path[i], path[i+1], path[i+2]+h, db, i);
+    }
+    for (let i = 0; i < 3*n; i++) { da[i] = flat(i) ? 0 : (da[i]-linear[i])/h || 0; db[i] = flat(i) ? 0 : (db[i]-linear[i])/h || 0; }
+    free.forEach((p, j) => {
+      const y = x.slice();
+      y[p] += h; this.residuals(y, moved, r);
+      for (let i = 0; i < r.length; i++) J[j][i] = (r[i]-res[i])/h;
+      for (let i = 0; i < n; i++) {
+        const a = (moved[3*i+1]-path[3*i+1])/h, b = (moved[3*i+2]-path[3*i+2])/h;
+        for (let k = 3*i; k < 3*i+3; k++) { C[j][k] = a*da[k]+b*db[k]; C[j][3*n+k] = -C[j][k]; }
+      }
+    });
+  }
+  bounds(speed) {
+    const side = this.centered ? 0 : 60;
+    return [[-side, side], [-side, side], [-20, 20], speed ? [speed, speed] : [1, 400], ...Array(this.knots).fill([-150, 150])];
+  }
+  first(scale, speed) {                     // a shape-preserving curve through weaker colors
+    let at = this.targets.map(t => t.at), a = this.targets.map(t => scale*t.a), b = this.targets.map(t => scale*t.b);
+    const keep = at.map((t, i) => !(this.centered && t <= 0) && (i === 0 || t !== at[i-1]));
+    [at, a, b] = [at, a, b].map(list => list.filter((_, i) => keep[i]));
+    if (this.centered) { at.unshift(0); a.unshift(0); b.unshift(0); }
+    const n = this.n, t = Array.from({length: n}, (_, i) => clip(i/(n-1), at[0], at[at.length-1]));
+    const A = pchip(at, a, t), B = pchip(at, b, t), da = gradient(A, 1/(n-1)), db = gradient(B, 1/(n-1));
+    const heading = da.map((v, i) => Math.atan2(db[i], v));
+    for (let i = 1; i < n; i++) heading[i] -= 2*Math.PI*Math.round((heading[i]-heading[i-1])/(2*Math.PI));
+    const rate = gradient(heading, 1/(n-1)), mean = da.reduce((s, v, i) => s+Math.hypot(v, db[i]), 0)/n;
+    const x = [A[0], B[0], heading[3], speed || mean];
+    for (let k = 0; k < this.knots; k++) {
+      const w = k/(this.knots-1)*(n-1), i = Math.min(Math.floor(w), n-2);
+      x.push(rate[i]+(w-i)*(rate[i+1]-rate[i]));
+    }
+    return x;
+  }
+  minimize(x, bounds) {
+    const n = x.length, rows = 2*this.targets.length+this.n, limits = 6*this.n;
+    const free = [...Array(n).keys()].filter(i => bounds[i][1] > bounds[i][0]);
+    const inside = v => v.map((e, i) => clip(e, ...bounds[i]));
+    x = Float64Array.from(inside(Array.from(x)));
+    const res = new Float64Array(rows), room = new Float64Array(limits), lambda = new Float64Array(limits);
+    const r2 = new Float64Array(rows), g2 = new Float64Array(limits);
+    const size = free.length, H = new Float64Array(size*size), G = new Float64Array(size);
+    const J = free.map(() => new Float64Array(rows)), C = free.map(() => new Float64Array(limits));
+    let weight = .03;              // soft limits first, so that a poor start can cross them
+    const merit = (r, g) => {
+      let s = 0;
+      for (let i = 0; i < rows; i++) s += r[i]*r[i];
+      for (let i = 0; i < limits; i++) { const v = lambda[i]-weight*g[i]; if (v > 0) s += v*v/weight; }
+      return s;
+    };
+    this.evaluate(x, res, room);
+    for (let outer = 0; outer < 25; outer++) {
+      let damping = 1e-3, value = merit(res, room);
+      for (let step = 0; step < 60; step++) {
+        this.slopes(x, free, res, J, C);
+        const active = [];
+        for (let i = 0; i < limits; i++) if (lambda[i]-weight*room[i] > 0) active.push(i);
+        for (let p = 0; p < size; p++) {
+          let s = 0;
+          for (let i = 0; i < rows; i++) s += J[p][i]*res[i];
+          for (const i of active) s -= C[p][i]*(lambda[i]-weight*room[i]);
+          G[p] = s;
+          for (let q = 0; q <= p; q++) {
+            s = 0;
+            for (let i = 0; i < rows; i++) s += J[p][i]*J[q][i];
+            for (const i of active) s += weight*C[p][i]*C[q][i];
+            H[p*size+q] = H[q*size+p] = s;
+          }
+        }
+        let gained = 0;
+        for (let tries = 0; tries < 12; tries++) {
+          const move = solveLinear(H, G, damping, size), y = x.slice();
+          free.forEach((p, j) => { y[p] = clip(x[p]-move[j], ...bounds[p]); });
+          this.evaluate(y, r2, g2);
+          const next = merit(r2, g2);
+          if (next < value) {
+            gained = value-next; value = next; x = y; res.set(r2); room.set(g2); damping = Math.max(damping/5, 1e-9);
+            break;
+          }
+          damping *= 6;
+        }
+        if (gained <= 1e-9*value+1e-13) break;
+      }
+      let worst = 0;
+      for (let i = 0; i < limits; i++) worst = Math.max(worst, -room[i]);
+      let moved = 0;
+      for (let i = 0; i < limits; i++) {
+        const v = Math.max(0, lambda[i]-weight*room[i]);
+        moved = Math.max(moved, Math.abs(v-lambda[i])); lambda[i] = v;
+      }
+      if (worst < 1e-5) break;
+      weight = Math.min(weight*3, 1e5);
+    }
+    let cost = 0, least = Infinity;
+    for (let i = 0; i < rows; i++) cost += res[i]*res[i];
+    for (let i = 0; i < limits; i++) least = Math.min(least, room[i]);
+    return {cost, room: least, x};
+  }
+  // From ``near`` alone if it works, or with ``wide`` from the usual starts as well.
+  solve({speed = 0, near = null, wide = true} = {}) {
+    const bounds = this.bounds(speed), usual = STARTS.map(s => this.first(s, speed));
+    if (near?.length !== 4+this.knots) near = null;
+    let best = null;
+    for (const start of near ? [near, ...usual] : usual) {
+      if (best && !wide) break;
+      const found = this.minimize(start, bounds);
+      if (found.room > -2e-4 && (!best || found.cost < best.cost)) best = found;
+    }
+    return best;
+  }
+}
+
+// Solve (H + damping*diag(H)) m = G by Cholesky.
+function solveLinear(H, G, damping, n) {
+  const L = new Float64Array(n*n), m = new Float64Array(n);
+  for (let i = 0; i < n; i++) for (let j = 0; j <= i; j++) {
+    let s = H[i*n+j];
+    if (i === j) s += damping*(H[i*n+i]+1e-9);
+    for (let k = 0; k < j; k++) s -= L[i*n+k]*L[j*n+k];
+    L[i*n+j] = i === j ? Math.sqrt(Math.max(s, 1e-14)) : s/L[j*n+j];
+  }
+  for (let i = 0; i < n; i++) { let s = G[i]; for (let k = 0; k < i; k++) s -= L[i*n+k]*m[k]; m[i] = s/L[i*n+i]; }
+  for (let i = n-1; i >= 0; i--) { let s = m[i]; for (let k = i+1; k < n; k++) s -= L[k*n+i]*m[k]; m[i] = s/L[i*n+i]; }
+  return m;
+}
+const gradient = (v, h, second = false) => v.map((_, i) => {
+  const n = v.length-1;
+  if (i > 0 && i < n) return (v[i+1]-v[i-1])/(2*h);
+  if (!second) return i ? (v[n]-v[n-1])/h : (v[1]-v[0])/h;
+  return i ? (3*v[n]-4*v[n-1]+v[n-2])/(2*h) : (-3*v[0]+4*v[1]-v[2])/(2*h);
+});
+// Fritsch-Carlson interpolation, as in SciPy's PchipInterpolator.
+function pchip(x, y, at) {
+  const n = x.length;
+  if (n === 1) return at.map(() => y[0]);
+  const h = [], d = [], m = Array(n).fill(0);
+  for (let i = 0; i < n-1; i++) { h.push(x[i+1]-x[i]); d.push((y[i+1]-y[i])/h[i]); }
+  if (n === 2) m.fill(d[0]);
+  else {
+    for (let i = 1; i < n-1; i++) if (d[i-1]*d[i] > 0) {
+      const u = 2*h[i]+h[i-1], v = h[i]+2*h[i-1];
+      m[i] = (u+v)/(u/d[i-1]+v/d[i]);
+    }
+    const end = (h0, h1, d0, d1) => {
+      const e = ((2*h0+h1)*d0-h0*d1)/(h0+h1);
+      return Math.sign(e) !== Math.sign(d0) ? 0 : Math.sign(d0) !== Math.sign(d1) && Math.abs(e) > 3*Math.abs(d0) ? 3*d0 : e;
+    };
+    m[0] = end(h[0], h[1], d[0], d[1]); m[n-1] = end(h[n-2], h[n-3], d[n-2], d[n-3]);
+  }
+  return at.map(t => {
+    let i = 0;
+    while (i < n-2 && t > x[i+1]) i++;
+    const u = (t-x[i])/h[i], w = 1-u;
+    return y[i]*w*w*(1+2*u)+m[i]*h[i]*u*w*w+y[i+1]*u*u*(3-2*u)-m[i+1]*h[i]*u*u*w;
+  });
+}
+
+// ---- Recipe ---------------------------------------------------------------
+// Cubic Oklab segments, in the format that huevat.load reads and checks.
+function labAlong(path) {
+  const out = [], rgb = [0, 0, 0];
+  for (let i = 0; i < path.length; i += 3) { ucsToLinear(path[i], path[i+1], path[i+2], rgb, 0); out.push(linearToLab(rgb)); }
+  return out;
+}
+function hermite(nodes, slopes, widths) {
+  return nodes.slice(1).map((q, i) => [0, 1, 2].map(k => {
+    const p = nodes[i][k], w = widths ? widths[i] : 1, dp = w*slopes[i][k], dq = w*slopes[i+1][k];
+    return [p, dp, 3*(q[k]-p)-2*dp-dq, 2*(p-q[k])+dp+dq];
+  }));
+}
+const columns = rows => [0, 1, 2].map(k => rows.map(r => r[k]));
+const range = (n, f = i => i) => Array.from({length: n}, (_, i) => f(i));
+const strongest = colors => colors.reduce((best, c) => {
+  const [, a, b] = hexToUcs(c), m = Math.hypot(a, b);
+  return m > best[1] ? [c, m] : best;
+}, [null, -1])[0];
+
+function makeRecipe(family, identifier, knots, segments, preferences, background, reversed = false) {
+  return {schema_version: 1, algorithm_version: "h2-ordered-v1", family, background: parseHex(background === "light" ? "#ffffff" : "#121212"),
+    context: "filled-fields", knots, segments, preferences, identifier, reversed};
+}
+// The path runs from dark to light. Plots start at the end nearest the background, unless flipped.
+function sequentialRecipe(x, start, end, colors, background, flipped) {
+  const segments = 64, n = 64*segments+1, path = new Float64Array(3*n);
+  trace(x, start, end, n, path);
+  const lab = labAlong(path), slopes = columns(lab).map(c => gradient(c, 1/64, true));
+  const nodes = range(segments+1, i => lab[64*i]);
+  return makeRecipe("sequential", "route-v1", range(segments+1, i => i/segments),
+    hermite(nodes, nodes.map((_, i) => slopes.map(s => s[64*i]))), [strongest(colors)], background, (background === "light") !== Boolean(flipped));
+}
+const ARM = [0, ...[.5, 1, 2, 4, 10, 40].map(v => v*PAUSE), ...range(26, i => .05+.95*i/25)];
+function armNodes(x, start, end) {
+  const n = 8193, path = new Float64Array(3*n), full = Math.sqrt(1+PAUSE**2)-PAUSE;
+  trace(x, start, end, n, path);
+  const cols = range(3, k => range(n, i => path[3*i+k])), slopes = cols.map(c => gradient(c, 1/(n-1), true));
+  const lab = (p, d, e) => { const rgb = [0, 0, 0]; ucsToLinear(p[0]+e*d[0], p[1]+e*d[1], p[2]+e*d[2], rgb, 0); return linearToLab(rgb); };
+  const nodes = [], tangents = [];
+  for (const u of ARM) {
+    const root = Math.sqrt(u*u+PAUSE**2), r = clip((root-PAUSE)/full)*(n-1), rate = u/root/full;
+    const i = Math.min(Math.floor(r), n-2), at = c => c[i]+(r-i)*(c[i+1]-c[i]);
+    const p = cols.map(at), d = slopes.map(c => rate*at(c)), up = lab(p, d, 1e-5), down = lab(p, d, -1e-5);
+    nodes.push(lab(p, d, 0)); tangents.push(up.map((v, k) => (v-down[k])/2e-5));
+  }
+  return [nodes, tangents];
+}
+function divergingRecipe(sides, start, end, low, high, background) {
+  const [[a, da], [b, db]] = sides.map(x => armNodes(x, start, end)), widths = ARM.slice(1).map((v, i) => v-ARM[i]);
+  const knots = [...ARM.slice(1).reverse().map(v => -v), ...ARM].map(v => (v+1)/2);
+  return makeRecipe("diverging", "uniform-diverging-v1", knots,
+    [...hermite([...a].reverse(), [...da].reverse().map(d => d.map(v => -v)), [...widths].reverse()), ...hermite(b, db, widths)],
+    [strongest(low), strongest(high)], background);
+}
+// Encoded sRGB at n even positions, along the recipe or, with asPlotted, as a plot runs.
+function sample(recipe, n, asPlotted = false) {
+  const {knots, segments} = recipe, out = [];
+  let k = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i/(n-1);
+    while (k < segments.length-1 && t > knots[k+1]) k++;
+    const u = (t-knots[k])/(knots[k+1]-knots[k]);
+    out.push(labToRgb(segments[k].map(c => ((c[3]*u+c[2])*u+c[1])*u+c[0])));
+  }
+  return asPlotted && recipe.reversed ? out.reverse() : out;
+}
+
+// ---- Checks ---------------------------------------------------------------
+// The checks and limits that huevat.load applies to these maps. Misses in normal vision
+// block; misses under simulated color blindness only warn.
+const LIMITS = {speed_cv: ["<=", .35], lightness_step_ratio: ["<=", 4], flat_run_fraction: ["<=", .03], spike_ratio: ["<=", 4],
+  maximum_step: ["<=", .025], feature_gain: [">=", .2], grayscale_feature_gain: [">=", .2]};
+const mean = v => v.reduce((s, x) => s+x, 0)/v.length;
+const variation = v => { const m = mean(v); return Math.sqrt(mean(v.map(x => (x-m)**2)))/m; };
+const quantile = (v, q) => { const s = [...v].sort((a, b) => a-b), p = q*(s.length-1), i = Math.min(Math.floor(p), s.length-2); return s[i]+(p-i)*(s[i+1]-s[i]); };
+const dist = (p, q) => Math.hypot(p[0]-q[0], p[1]-q[1], p[2]-q[2]);
+const stepsOf = points => points.slice(1).map((p, i) => dist(p, points[i]));
+const armsOf = (points, family) => {
+  const m = (points.length-1)/2;
+  return family === "sequential" ? [points] : [points.slice(0, m+1), points.slice(m).reverse()];
+};
+function featureGain(L, amplitude) {
+  const n = L.length-1, span = Math.abs(L[n]-L[0]);
+  if (span <= 1e-12) return 0;
+  const at = t => { const p = clip(t)*n, i = Math.min(Math.floor(p), n-1); return L[i]+(p-i)*(L[i+1]-L[i]); };
+  return Math.min(...range(17, i => { const t = .05+.9*i/16; return Math.abs(at(t+amplitude)-at(t-amplitude)); }))/(span*2*amplitude);
+}
+function backward(L) {
+  const s = L[L.length-1] >= L[0] ? 1 : -1;
+  let top = -Infinity, worst = 0;
+  for (const v of L) { top = Math.max(top, s*v); worst = Math.max(worst, top-s*v); }
+  return worst;
+}
+function pathChecks(rgb, family, vision, encoding, only) {
+  const checks = [], amplitude = family === "sequential" ? .01 : .02;
+  const gate = (name, value, relation, limit) => {
+    if (only && !only.includes(name)) return;
+    checks.push({name, vision, value, relation, limit, passed: Number.isFinite(value) && (relation === "<=" ? value <= limit : value >= limit)});
+  };
+  const seen = rgb.map(c => seenAs(c, vision)), lab = seen.map(c => linearToLab(c.map(linearize)));
+  const gray = seen.map(c => linearToLab(seenAs(c, "gray").map(linearize))), arms = armsOf(lab, family), grays = armsOf(gray, family);
+  arms.forEach((arm, k) => {
+    const L = arm.map(p => p[0]), steps = stepsOf(arm), dL = L.slice(1).map((v, i) => Math.abs(v-L[i]));
+    let run = 0, longest = 0;
+    for (const d of dL) { run = d <= 1e-7 ? run+1 : 0; longest = Math.max(longest, run); }
+    const low = quantile(dL, .05), values = {
+      speed_cv: variation(steps), lightness_step_ratio: low > 1e-12 ? quantile(dL, .95)/low : NaN,
+      flat_run_fraction: longest/steps.length, spike_ratio: Math.max(...steps)/quantile(steps, .5), maximum_step: Math.max(...steps),
+      feature_gain: featureGain(L, amplitude), grayscale_feature_gain: featureGain(grays[k].map(p => p[0]), amplitude)};
+    gate("lightness_order", backward(L), "<=", encoding === "u8" ? .002 : 1e-7);
+    gate("lightness_span", Math.abs(L[L.length-1]-L[0]), ">=", family === "sequential" ? .4 : .3);
+    for (const [name, [relation, limit]] of Object.entries(LIMITS)) gate(name, values[name], relation, limit);
+  });
+  if (family === "diverging") {
+    const [a, b] = arms, n = a.length-1, center = a[n], da = a.map(p => dist(p, center)), db = b.map(p => dist(p, center));
+    const ends = arms.map(arm => arm.map(p => p[0]));
+    const extreme = ends.every(L => L[n] >= Math.max(...L)-1e-7) || ends.every(L => L[n] <= Math.min(...L)+1e-7);
+    if (vision === "normal") gate("center_is_lightness_extreme", +extreme, ">=", 1);
+    gate("center_chroma", Math.hypot(center[1], center[2]), "<=", .03);
+    gate("lightness_difference_max", Math.max(...a.map((p, i) => Math.abs(p[0]-b[i][0]))), "<=", .04);
+    gate("distance_relative_difference_max", Math.max(...da.map((v, i) => Math.abs(v-db[i])/Math.max(v, db[i], 1e-12))), "<=", .2);
+    gate("opposite_arm_separation_min", Math.min(...[.25, .5, .75, 1].map(r => { const i = Math.round((1-r)*n); return dist(a[i], b[i]); })), ">=", .04);
+  }
+  return checks;
+}
+// The whole curve stays inside sRGB and joins smoothly: src/huevat/_certify.py.
+function certified(recipe) {
+  const {knots, segments} = recipe, sum = c => c[0]+c[1]+c[2]+c[3], tiny = 1e-10;
+  const turnsBack = segments.some(([[c0, c1, c2, c3]]) => {
+    const rates = [c1, c1+2*c2+3*c3], root = -c2/(3*c3), s = Math.sign(c1+c2+c3) || 1;
+    if (root > 0 && root < 1) rates.push(c1+2*c2*root+3*c3*root*root);
+    return rates.some(v => s*v < -tiny);
+  });
+  const joined = segments.every((segment, i) => !i || segments[i-1].every((a, k) => {
+    const b = segment[k], before = (a[1]+2*a[2]+3*a[3])/(knots[i]-knots[i-1]), after = b[1]/(knots[i+1]-knots[i]);
+    return Math.abs(sum(a)-b[0]) <= 1e-9 && Math.abs(before-after) <= 2e-7;
+  }));
+  if (turnsBack || !joined) return false;
+  const pending = segments.map(s => [s.map(c => [c[0], c[0]+c[1]/3, c[0]+2*c[1]/3+c[2]/3, sum(c)]), 0]);
+  for (let cells = 1; pending.length; cells++) {
+    const [controls, depth] = pending.pop();
+    const cones = CONE.map(row => {
+      const v = range(4, j => row[0]*controls[0][j]+row[1]*controls[1][j]+row[2]*controls[2][j]);
+      return [Math.min(...v)**3, Math.max(...v)**3];
+    });
+    const inside = RGB.every(row => {
+      const bound = high => row.reduce((s, w, k) => s+w*cones[k][+(w >= 0 === high)], 0);
+      return bound(false) >= -1e-12 && bound(true) <= 1+1e-12;
+    });
+    if (inside) continue;
+    if (depth >= 16 || cells > 20000) return false;
+    const halves = controls.map(([a, b, c, d]) => {
+      const ab = (a+b)/2, bc = (b+c)/2, cd = (c+d)/2, abc = (ab+bc)/2, bcd = (bc+cd)/2, m = (abc+bcd)/2;
+      return [[a, ab, abc, m], [m, bcd, cd, d]];
+    });
+    pending.push([halves.map(h => h[0]), depth+1], [halves.map(h => h[1]), depth+1]);
+  }
+  return true;
+}
+const quantize = rgb => rgb.map(c => c.map(v => Math.round(255*v)/255));
+function checkMap(recipe) {
+  const {family} = recipe, visions = ["normal", ...Object.keys(SEEN)], fine = sample(recipe, 257), dense = sample(recipe, 4097);
+  const rounded = ["speed_cv", "lightness_step_ratio", ...(family === "diverging" ? ["distance_relative_difference_max"] : [])];
+  const coarse = quantize(sample(recipe, family === "sequential" ? 65 : 129));
+  const checks = visions.flatMap(v => [...pathChecks(fine, family, v, "float"),
+    ...pathChecks(quantize(fine), family, v, "u8").filter(c => !rounded.includes(c.name)), ...pathChecks(coarse, family, v, "u8", rounded)]);
+  const steps = armsOf(fine.map(c => linearToUcs(c.map(linearize))), family).map(arm => variation(stepsOf(arm)));
+  steps.forEach(v => checks.push({name: "even_steps", vision: "normal", value: v, relation: "<=", limit: .01, passed: v <= .01}));
+  const ordered = v => armsOf(dense.map(c => linearToLab(seenAs(c, v).map(linearize))), family).every(arm => backward(arm.map(p => p[0])) <= 1e-7);
+  if (!checks.some(c => c.name === "lightness_order" && !c.passed) && !visions.every(ordered))
+    checks.push({name: "lightness_order", vision: "simulated", passed: false});
+  const missed = checks.filter(c => !c.passed);
+  return {blocking: missed.filter(c => c.vision === "normal"), warnings: missed.filter(c => c.vision !== "normal"), evenness: Math.max(...steps)};
+}
+
+// ---- Design ---------------------------------------------------------------
+class Refused extends Error {}
+const sorted = colors => colors.map(hexToUcs).sort((p, q) => p[0]-q[0]);
+// spec = {family, colors, reversed | low, high, background}. ``near`` is the solution before a small
+// change. ``wide`` also searches from other starts, which finds better paths but takes longer.
+function design(spec, near = [], wide = true) {
+  const {background} = spec;
+  if (spec.family === "sequential") {
+    const points = sorted(spec.colors), start = points[0][0], end = points[points.length-1][0];
+    if (end-start < SMALLEST_SPAN) throw new Refused("The colors must differ more in lightness. Include a dark one and a light one.");
+    for (const stiffness of TURNING) {
+      const found = new Curve(points, start, end, stiffness, false).solve({near: near.length === 1 ? near[0] : null, wide});
+      if (!found) continue;
+      const recipe = sequentialRecipe(found.x, start, end, spec.colors, background, spec.reversed);
+      if (!certified(recipe)) continue;
+      const checks = checkMap(recipe);
+      if (!checks.blocking.length) return {recipe, solution: [Array.from(found.x)], ...checks};
+    }
+  } else {
+    const sides = [sorted(spec.low), sorted(spec.high)], start = CENTER[background], light = background === "light";
+    const end = mean(sides.map(p => light ? p[0][0] : p[p.length-1][0]));
+    if (Math.abs(end-start) < SMALLEST_SPAN || (end < start) !== light)
+      throw new Refused(`On a ${background} background, the outermost colors must be much ${light ? "darker" : "lighter"}.`);
+    for (const stiffness of TURNING) {
+      const curves = sides.map(p => new Curve(p, start, end, stiffness, true));
+      const free = curves.map((c, i) => c.solve({near: near.length === 2 ? near[i] : null, wide}));
+      if (free.includes(null)) continue;
+      // Both sides must step equally. One side bends more, or the other less.
+      const [slow, fast] = free.map(f => f.x[3]).sort((a, b) => a-b), options = [];
+      for (const speed of [slow, (slow+fast)/2, fast]) {
+        const pair = curves.map((c, i) => c.solve({speed, near: free[i].x, wide: false}));
+        if (!pair.includes(null)) options.push(pair);
+      }
+      options.sort((p, q) => p[0].cost+p[1].cost-q[0].cost-q[1].cost);
+      for (const pair of options) {
+        const recipe = divergingRecipe(pair.map(p => p.x), start, end, spec.low, spec.high, background);
+        if (!certified(recipe)) continue;
+        const checks = checkMap(recipe);
+        if (!checks.blocking.length) return {recipe, solution: free.map(f => Array.from(f.x)), ...checks};
+      }
+    }
+  }
+  throw new Refused("No evenly stepped map near these colors passed the checks. Try fewer colors, or spread them over a wider range of lightness.");
+}
+// How near the map comes to each color, in CAM16-UCS units, and where (as plotted).
+function reach(recipe, colors) {
+  const path = sample(recipe, 1025, true).map(c => linearToUcs(c.map(linearize)));
+  return colors.map(c => {
+    const target = hexToUcs(c);
+    let best = Infinity, at = 0;
+    path.forEach((p, i) => { const d = dist(p, target); if (d < best) { best = d; at = i/1024; } });
+    return {distance: best, at};
+  });
+}
+// The smallest visible change, as a share of the range: src/huevat/budget.py.
+function smallestShare(recipe, vision, threshold = 1) {
+  const n = 1025, ucs = sample(recipe, n, true).map(c => linearToUcs(seenAs(c, vision).map(linearize)));
+  return range(129, k => {
+    const i = Math.round(k*(n-1)/128);
+    let most = -Infinity;
+    for (const side of [-1, 1]) for (let j = i+side, before = 0; j >= 0 && j < n; j += side) {
+      const d = dist(ucs[j], ucs[i]);
+      if (d >= threshold) { most = Math.max(most, (Math.abs(j-i)-1+(threshold-before)/(d-before))/(n-1)); break; }
+      before = d;
+    }
+    return most < 0 ? Infinity : most;
+  });
+}
+
+// ---- Files ----------------------------------------------------------------
+// Python's text form of a number, because huevat.load compares a hash of the recipe.
+function pythonNumber(v) {
+  if (Number.isInteger(v) && Math.abs(v) < 1e15) return String(v === 0 ? 0 : v);
+  const [digits, power] = v.toExponential().split("e"), p = +power;
+  return p < -4 || p >= 16 ? `${digits}e${p < 0 ? "-" : "+"}${String(Math.abs(p)).padStart(2, "0")}` : String(v).includes("e") ? v.toFixed(20).replace(/0+$/, "") : String(v);
+}
+function canonical(v) {
+  if (typeof v === "number") return pythonNumber(v);
+  if (Array.isArray(v)) return `[${v.map(canonical).join(",")}]`;
+  if (v && typeof v === "object") return `{${Object.keys(v).sort().map(k => JSON.stringify(k)+":"+canonical(v[k])).join(",")}}`;
+  return JSON.stringify(v);
+}
+function sha256(text) {                     // crypto.subtle is missing in some embedded browsers
+  const rotate = (v, n) => v >>> n | v << 32-n, primes = [];
+  for (let n = 2; primes.length < 64; n++) if (primes.every(p => n%p)) primes.push(n);
+  const part = v => (v-Math.floor(v))*2**32 | 0, k = primes.map(p => part(Math.cbrt(p))), h = primes.slice(0, 8).map(p => part(Math.sqrt(p)));
+  const bytes = new TextEncoder().encode(text), blocks = new Uint8Array((bytes.length+9+63 >> 6) << 6), view = new DataView(blocks.buffer);
+  blocks.set(bytes); blocks[bytes.length] = 128; view.setUint32(blocks.length-4, bytes.length*8);
+  for (let o = 0; o < blocks.length; o += 64) {
+    const w = range(16, i => view.getInt32(o+4*i));
+    for (let i = 16; i < 64; i++) {
+      const a = w[i-15], b = w[i-2];
+      w.push(w[i-16]+(rotate(a, 7)^rotate(a, 18)^a >>> 3)+w[i-7]+(rotate(b, 17)^rotate(b, 19)^b >>> 10) | 0);
+    }
+    let [a, b, c, d, e, f, g, z] = h;
+    for (let i = 0; i < 64; i++) {
+      const s = z+(rotate(e, 6)^rotate(e, 11)^rotate(e, 25))+(e&f^~e&g)+k[i]+w[i] | 0;
+      const t = (rotate(a, 2)^rotate(a, 13)^rotate(a, 22))+(a&b^a&c^b&c) | 0;
+      z = g; g = f; f = e; e = d+s | 0; d = c; c = b; b = a; a = s+t | 0;
+    }
+    [a, b, c, d, e, f, g, z].forEach((v, i) => { h[i] = h[i]+v | 0; });
+  }
+  return h.map(v => (v >>> 0).toString(16).padStart(8, "0")).join("");
+}
+const pythonFile = recipe => canonical({huevat: "studio-1", recipe, sha256: sha256(canonical(recipe))})+"\n";
+
+const summarize = warnings => {
+  const groups = {};
+  for (const w of warnings) (groups[w.name] ??= new Set()).add(w.vision);
+  return Object.entries(groups).map(([name, seen]) => `${name} (${[...seen].sort().join(", ")})`);
+};
+function juliaFile(name, map) {
+  const colors = sample(map.recipe, 257, true).map(c => `  [${c.map(v => v.toFixed(5)).join(", ")}],`), missed = summarize(map.warnings);
+  return ['format = "huevat-julia-v1"', 'created_with = "huevat studio"', "", `[maps.${name}]`, `kind = "${map.recipe.family}"`,
+    `background = "${toHex(map.recipe.background)}"`, `color_vision_safe = ${!missed.length}`,
+    ...(missed.length ? [`color_vision_warnings = ${JSON.stringify(missed)}`] : []), "colors = [", ...colors, "]", ""].join("\n");
+}
+</script>
+<script>
+const $ = id => document.getElementById(id), all = selector => [...document.querySelectorAll(selector)];
+const make = (tag, properties = {}, ...children) => { const e = Object.assign(document.createElement(tag), properties); e.append(...children); return e; };
+const MAPS = JSON.parse($("maps").textContent), GIVEN = JSON.parse($("given").textContent);
+const VIEWS = {normal: "Normal", "protan-100": "Protan (red-blind)", "deutan-100": "Deutan (green-blind)", "tritan-100": "Tritan (blue-blind)", gray: "Grayscale"};
+
+// ---- State ----------------------------------------------------------------
+// Everything needed to come back to a map is in ``state`` and in the page's address.
+let state = {family: "sequential", background: "dark", reversed: false, colors: [], low: [], high: []};
+let map = null, mapSpec = null, view = "normal", language = GIVEN?.language || "python", past = [];
+const lists = () => state.family === "sequential" ? {colors: "Colors"} : {low: "Low side", high: "High side"};
+const lightness = hex => hexToUcs(hex)[0];
+const plotted = (key, colors) => {          // in the order in which a plot shows them
+  const rising = key === "colors" ? (state.background === "dark") !== state.reversed : (state.background === "dark") === (key === "high");
+  return [...colors].sort((a, b) => (lightness(a)-lightness(b))*(rising ? 1 : -1));
+};
+const spec = () => state.family === "sequential" ? {family: state.family, background: state.background, reversed: state.reversed, colors: state.colors}
+  : {family: state.family, background: state.background, low: state.low, high: state.high};
+
+// Exact black and white have no room for a smooth curve beside them.
+function usable(hex) {
+  const J = lightness(hex);
+  if (J < 6) return toHex(parseHex(hex).map(v => Math.max(v, 12/255)));
+  return J > 99 ? toHex(parseHex(hex).map(v => Math.min(v, 251/255))) : hex;
+}
+function readColor(text) {                  // any CSS color, or null
+  const pen = make("canvas").getContext("2d");
+  const read = first => { pen.fillStyle = first; pen.fillStyle = text; return pen.fillStyle; };
+  return read("#000000") === read("#ffffff") && /^#[0-9a-f]{6}$/.test(pen.fillStyle) ? pen.fillStyle : null;
+}
+function fromUcs(J, a, b) {                 // the nearest sRGB color of this lightness and hue
+  const rgb = [0, 0, 0];
+  for (let scale = 1; scale > 0; scale -= .02) {
+    ucsToLinear(J, scale*a, scale*b, rgb, 0);
+    if (rgb.every(v => v >= 0 && v <= 1)) break;
+  }
+  return toHex(rgb.map(v => clip(encode(clip(v)))));
+}
+// One color alone gets a pale and a dark end of the same hue.
+function completed(colors) {
+  if (state.family !== "sequential" || colors.length !== 1) return colors;
+  const [J, a, b] = hexToUcs(colors[0]), m = Math.max(Math.hypot(a, b), 1);
+  return [fromUcs(Math.min(14, J), 6*a/m, 6*b/m), colors[0], fromUcs(Math.max(96, J), 5*a/m, 5*b/m)].filter((c, i) => i === 1 || Math.abs(lightness(c)-J) > 4);
+}
+function change(edit, {live = false} = {}) {
+  if (!live) { past.push(JSON.stringify(state)); past = past.slice(-100); }
+  Object.assign(state, edit);
+  refresh(live);
+}
+function refresh(live = false) {
+  document.documentElement.classList.toggle("dark", state.background === "dark");
+  all("[data-family]").forEach(b => b.setAttribute("aria-pressed", b.dataset.family === state.family));
+  all("[data-background]").forEach(b => b.setAttribute("aria-pressed", b.dataset.background === state.background));
+  $("undo").disabled = !past.length;
+  if (!live) {
+    drawColors();
+    const {family, background} = state, colors = Object.keys(lists()).map(k => state[k].map(c => c.slice(1)).join("-"));
+    try { history.replaceState(null, "", "#"+[family, background, ...colors, ...(family === "sequential" && state.reversed ? ["reversed"] : [])].join("/")); } catch { /* some viewers have no address */ }
+  }
+  build(!live);
+}
+function fromAddress() {
+  const parts = location.hash.slice(1).split("/"), reversed = parts.at(-1) === "reversed";
+  const [family, background, ...colors] = reversed ? parts.slice(0, -1) : parts, good = colors.map(c => c.split("-").map(v => "#"+v));
+  if (!["sequential", "diverging"].includes(family) || !["light", "dark"].includes(background)) return false;
+  if (good.length !== (family === "sequential" ? 1 : 2) || !good.flat().every(c => /^#[0-9a-f]{6}$/.test(c))) return false;
+  Object.assign(state, {family, background, reversed}, family === "sequential" ? {colors: good[0]} : {low: good[0], high: good[1]});
+  return true;
+}
+function startFrom(name) {
+  const {family, background, colors} = MAPS[name], [first, second] = colors.map(c => c.split(" "));
+  return {family, background: background || state.background, reversed: false, ...(family === "sequential" ? {colors: first} : {low: first, high: second})};
+}
+
+// ---- Solver in the background ---------------------------------------------
+let worker = null, busy = false, waiting = null, near = [];
+try {
+  const run = 'onmessage = e => { try { postMessage({map: design(...e.data)}); } catch (error) { postMessage({refused: error instanceof Refused ? error.message : "Something went wrong: "+error.message}); } };';
+  worker = new Worker(URL.createObjectURL(new Blob([$("core").textContent, run], {type: "text/javascript"})));
+} catch { worker = null; }                  // then the page itself does the work
+function build(wide) {
+  waiting = {spec: JSON.parse(JSON.stringify(spec())), wide};
+  if (!busy) next();
+}
+function next() {
+  const job = waiting;
+  waiting = null;
+  if (!job) return;
+  busy = true;
+  const done = answer => {
+    busy = false;
+    if (answer.map) { map = answer.map; mapSpec = job.spec; near = map.solution; show(); }
+    if (answer.refused && !waiting) refuse(answer.refused);
+    next();
+  };
+  const task = [job.spec, near, job.wide];
+  if (worker) { worker.onmessage = e => done(e.data); worker.postMessage(task); return; }
+  setTimeout(() => {
+    try { done({map: design(...task)}); } catch (error) { done({refused: error.message}); }
+  });
+}
+
+// ---- Colors ---------------------------------------------------------------
+function drawColors() {
+  $("colors").replaceChildren(...Object.entries(lists()).map(([key, title]) => {
+    const chips = plotted(key, state[key]).map(color => {
+      const swatch = make("input", {type: "color", value: color, title: color, ariaLabel: `${title}: ${color}`}), before = JSON.stringify(state);
+      let current = color;
+      const put = (c, live) => {
+        const list = [...state[key]], i = list.indexOf(current);
+        if (i < 0) return;
+        list[i] = current = usable(c);
+        if (!live) past.push(before);
+        Object.assign(state, {[key]: list}); refresh(live);
+      };
+      swatch.addEventListener("input", () => put(swatch.value, true));
+      swatch.addEventListener("change", () => put(swatch.value, false));
+      const remove = make("button", {textContent: "×", title: "Remove", ariaLabel: `Remove ${color}`});
+      remove.hidden = state[key].length <= (key === "colors" ? 2 : 1);
+      remove.addEventListener("click", () => { const list = [...state[key]]; list.splice(list.indexOf(current), 1); change({[key]: list}); });
+      const chip = make("div", {className: "chip"}, swatch, remove, make("span", {}));
+      chip.dataset.color = color;
+      return chip;
+    });
+    const add = make("button", {className: "add", textContent: "+", title: "Add a color", ariaLabel: `Add a color to ${title.toLowerCase()}`});
+    add.disabled = state[key].length >= 16;
+    add.addEventListener("click", () => addBetween(key));
+    const text = make("textarea", {rows: Math.min(4, Math.ceil(state[key].length/3)), value: plotted(key, state[key]).join(" "), spellcheck: false, ariaLabel: `${title} as text`});
+    text.addEventListener("change", () => {
+      const words = text.value.match(/#?[a-z0-9]+(\([^)]*\))?/gi) || [], read = words.map(w => readColor(w) || readColor("#"+w)), wrong = words.filter((_, i) => !read[i]);
+      if (wrong.length || !words.length || words.length > 16)
+        return refuse(wrong.length ? `“${wrong[0]}” is not a color. Use hex colors such as #0072b2 or names such as firebrick.` : "Use 1 to 16 colors.");
+      change({[key]: completed(read).map(usable)});
+    });
+    return make("div", {style: "margin-bottom: 14px"}, make("h2", {textContent: title}), make("div", {className: "chips"}, ...chips, add), text);
+  }), make("p", {className: "soft", textContent: "Click a color to change it, or type hex colors and names above. Lightness sets the order."}));
+}
+// A new color goes into the widest gap in lightness, and starts on the map so that nothing jumps.
+function addBetween(key) {
+  const levels = state[key].map(lightness).sort((a, b) => a-b);
+  if (key !== "colors") { levels.push(CENTER[state.background]); levels.sort((a, b) => a-b); }
+  let widest = 0;
+  levels.forEach((v, i) => { if (i && v-levels[i-1] > levels[widest+1]-levels[widest]) widest = i-1; });
+  addAt(key, (levels[widest]+levels[widest+1])/2);
+}
+function addAt(key, level) {
+  if (!map || state[key].length >= 16) return;
+  const colors = sample(map.recipe, 1025, true), side = key === "colors" ? colors : key === "low" ? colors.slice(0, 513) : colors.slice(512);
+  const nearest = side.reduce((best, c) => { const d = Math.abs(linearToUcs(c.map(linearize))[0]-level); return d < best[1] ? [c, d] : best; }, [null, Infinity])[0];
+  const hex = usable(toHex(nearest));
+  if (!state[key].includes(hex)) change({[key]: [...state[key], hex]});
+}
+// Position along the map is lightness, so sliding a marker makes its color lighter or darker.
+function drawMarks() {
+  const focused = document.activeElement?.dataset?.color;
+  all(".mark").forEach(m => { if (!m.dataset.held) m.remove(); });
+  if (document.querySelector(".mark")) return;
+  for (const key of Object.keys(lists())) for (const color of state[key]) {
+    const ends = levelRange(key), J = lightness(color), at = place(key, J, ends);
+    const mark = make("button", {className: "mark", title: `${color}: drag to make it lighter or darker`, ariaLabel: `${color}. Arrow keys change its lightness`});
+    mark.style.left = 100*at+"%"; mark.style.background = mark.dataset.color = color;
+    const [, a, b] = hexToUcs(color), before = JSON.stringify(state);
+    let current = color;
+    const move = (level, live) => {
+      const list = [...state[key]], i = list.indexOf(current);
+      if (i < 0) return;
+      list[i] = current = usable(fromUcs(clip(level, 6, 99), a, b));
+      mark.style.background = mark.dataset.color = current;
+      if (!live) past.push(before);
+      Object.assign(state, {[key]: list}); refresh(live);
+    };
+    mark.addEventListener("pointerdown", down => {
+      mark.setPointerCapture(down.pointerId); mark.dataset.held = "yes";
+      const width = $("map").clientWidth;
+      let level = J, moved = false;
+      const drag = e => {
+        const p = clip(at+(e.clientX-down.clientX)/width);
+        if (Math.abs(e.clientX-down.clientX) < 2 && !moved) return;
+        moved = true; level = levelAt(key, p, ends); mark.style.left = 100*p+"%"; move(level, true);
+      };
+      const drop = () => {
+        mark.removeEventListener("pointermove", drag); delete mark.dataset.held;
+        if (moved) move(level, false);
+      };
+      mark.addEventListener("pointermove", drag);
+      mark.addEventListener("pointerup", drop, {once: true}); mark.addEventListener("pointercancel", drop, {once: true});
+    });
+    mark.addEventListener("keydown", e => {
+      const step = {ArrowLeft: -1, ArrowRight: 1}[e.key];
+      if (step) { e.preventDefault(); move(J+step*2*Math.sign(ends[1]-ends[0]), false); }
+    });
+    $("strip").append(mark);
+    if (color === focused) mark.focus();
+  }
+}
+function levelRange(key) {                  // lightness at the left and right end of the map, or of one side
+  const rgb = sample(map.recipe, 3, true).map(c => linearToUcs(c.map(linearize))[0]);
+  return key === "colors" ? [rgb[0], rgb[2]] : key === "low" ? [rgb[0], rgb[1]] : [rgb[1], rgb[2]];
+}
+const place = (key, J, [from, to]) => { const p = clip((J-from)/(to-from)); return key === "colors" ? p : key === "low" ? p/2 : .5+p/2; };
+const levelAt = (key, p, [from, to]) => from+(to-from)*(key === "colors" ? p : clip(key === "low" ? 2*p : 2*p-1));
+
+// ---- What the map looks like ----------------------------------------------
+function paint(canvas, colors) {
+  canvas.width = colors.length; canvas.height = 1;
+  const pen = canvas.getContext("2d"), image = pen.createImageData(colors.length, 1);
+  colors.forEach((c, i) => image.data.set([...c.map(v => Math.round(255*v)), 255], 4*i));
+  pen.putImageData(image, 0, 0);
+}
+const CHECK_NAMES = {lightness_order: "the order of light and dark breaks", lightness_span: "light and dark are too close", speed_cv: "steps look uneven",
+  lightness_step_ratio: "lightness changes unevenly", flat_run_fraction: "part of the map looks flat", spike_ratio: "one step stands out", maximum_step: "one step is large",
+  feature_gain: "small features fade", grayscale_feature_gain: "small features fade", center_chroma: "the center looks tinted", lightness_difference_max: "the two sides differ in lightness",
+  distance_relative_difference_max: "the two sides differ in strength", opposite_arm_separation_min: "the two sides look alike"};
+function show() {
+  const colors = sample(map.recipe, 1024, true);
+  paint($("map"), colors);
+  for (const name of Object.keys(VIEWS)) paint($("view-"+name), colors.map(c => seenAs(c, name)));
+  const steps = 100*map.evenness, parts = [`Even steps: they vary by ${steps < .1 ? "less than 0.1" : steps.toFixed(1)}% in CAM16-UCS.`];
+  const kinds = {};
+  for (const w of map.warnings) (kinds[w.vision.split("-")[0]] ??= new Set()).add(CHECK_NAMES[w.name] || w.name);
+  const warned = Object.entries(kinds).map(([kind, what]) => `${kind === "simulated" ? "color blindness" : kind}: ${[...what].join(", ")}`);
+  parts.push(warned.length ? `Warnings for color blindness (the map still works). ${warned.map(w => w[0].toUpperCase()+w.slice(1)).join(". ")}.` : "It passes huevat’s color-blindness checks.");
+  $("verdict").textContent = parts.join(" "); $("verdict").className = "verdict";
+  const keys = Object.keys(lists()), distances = new Map(reach(map.recipe, keys.flatMap(k => state[k])).map((r, i) => [keys.flatMap(k => state[k])[i], r.distance]));
+  all(".chip").forEach(chip => {
+    const d = distances.get(chip.dataset.color), note = chip.lastChild;
+    note.textContent = d >= 2 ? `${d.toFixed(0)} off` : "";
+    note.title = d >= 2 ? "How far the map stays from this color, in CAM16-UCS units. A smooth, even map can't always reach every color." : "";
+  });
+  drawMarks(); drawPicture(); describeChange(); writeCode();
+}
+function refuse(message) {
+  $("verdict").textContent = message+(map ? " The last map that worked is still shown." : "");
+  $("verdict").className = "verdict bad";
+  writeCode();
+}
+for (const [name, title] of Object.entries(VIEWS)) {
+  const button = make("button", {textContent: title});
+  button.setAttribute("aria-pressed", name === view);
+  button.addEventListener("click", () => {
+    view = name;
+    all("#views button").forEach(b => b.setAttribute("aria-pressed", b === button));
+    if (map) drawPicture();
+  });
+  $("views").append(button, make("canvas", {id: "view-"+name, ariaLabel: `The map: ${title}`}));
+}
+
+// ---- Data -----------------------------------------------------------------
+const field = (width, height, f) => ({width, height, values: Float32Array.from({length: width*height}, (_, i) => f(i%width/(width-1), Math.floor(i/width)/(height-1)))});
+const bump = (x, y, a, b, w) => Math.exp(-((1.8*(x-a))**2+(y-b)**2)/w);
+function roughness() {                      // sums of random waves; the same picture every time
+  let seed = 7;
+  const random = () => { seed = (seed*16807)%2147483647; return seed/2147483647; };
+  const waves = range(60, i => { const f = 2*1.075**i, turn = 2*Math.PI*random(); return [f*Math.cos(turn), f*Math.sin(turn), 6.28*random(), f**-1.1]; });
+  const raw = field(560, 300, (x, y) => waves.reduce((s, [a, b, p, w]) => s+w*Math.sin(3*(1.87*a*x+b*y)+p), 0));
+  const low = raw.values.reduce((a, b) => Math.min(a, b)), high = raw.values.reduce((a, b) => Math.max(a, b));
+  raw.values = raw.values.map(v => (v-low)/(high-low));
+  return raw;
+}
+const EXAMPLES = {
+  peaks: ["Hills and faint waves", () => field(560, 300, (x, y) => .5+.5*bump(x, y, .27, .45, .05)-.5*bump(x, y, .62, .6, .035)+.012*Math.sin(110*x+45*y)*bump(x, y, .85, .3, .06))],
+  waves: ["Waves that grow downward", () => field(560, 300, (x, y) => clip(.03+.94*x+.03*y*y*Math.sin(2*Math.PI*70*x)))],
+  terrain: ["Rough terrain", roughness],
+};
+let data = null, own = null;
+function useData(d, limits, unit = "", error = "") {
+  data = d;
+  [$("low").value, $("high").value] = limits.map(v => String(+v.toPrecision(5))); $("unit").value = unit; $("error").value = error ?? "";
+  if (map) { drawPicture(); describeChange(); }
+}
+function limits() {
+  const [low, high] = ["low", "high"].map(id => $(id).value.trim() === "" ? NaN : Number($(id).value));
+  return Number.isFinite(low) && Number.isFinite(high) && low < high ? [low, high] : null;
+}
+function drawPicture() {
+  const range_ = limits(), canvas = $("picture");
+  if (!data || !range_) return;
+  const {width, height, values} = data, [low, high] = range_;
+  if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+  canvas.style.imageRendering = width < 300 ? "pixelated" : "auto";
+  const table = new Uint32Array(sample(map.recipe, 1024, true).map(c => { const [r, g, b] = seenAs(c, view).map(v => Math.round(255*v)); return (255 << 24 | b << 16 | g << 8 | r) >>> 0; }));
+  const pen = canvas.getContext("2d"), image = pen.createImageData(width, height), pixels = new Uint32Array(image.data.buffer);
+  for (let i = 0; i < pixels.length; i++) pixels[i] = Number.isNaN(values[i]) ? 0xff808080 : table[Math.round(1023*clip((values[i]-low)/(high-low)))];
+  pen.putImageData(image, 0, 0);
+}
+const digits = v => String(+v.toPrecision(2));
+function describeChange() {
+  const range_ = limits();
+  if (!range_) { $("change").textContent = "Lowest must be a number below highest."; $("advice").textContent = ""; return; }
+  const size = range_[1]-range_[0], unit = $("unit").value.trim(), shares = smallestShare(map.recipe, "normal"), typical = size*quantile(shares, .5), worst = size*Math.max(...shares);
+  const error = Number($("error").value), times = typical/error;
+  $("change").textContent = `Smallest visible change: about ${digits(typical)}${unit && " "+unit}, 1/${Math.round(size/typical)} of the range${worst > 1.25*typical ? `, and ${digits(worst)}${unit && " "+unit} at worst` : ""}.`;
+  $("advice").textContent = (!(error > 0) ? "" : times > 2 ? `That is ${digits(times)} times your measurement error, so the map can hide real detail. More colors make a longer map, which shows more. `
+    : times < 1 ? "That is finer than your measurement error, so noise can look like detail. " : "That suits your measurement error. ")
+    +"This is an estimate. It assumes that 1 CAM16-UCS unit is just visible.";
+}
+for (const id of ["low", "high", "unit", "error"]) $(id).addEventListener("input", () => { if (map) { drawPicture(); describeChange(); } });
+
+const limitsOf = values => { let low = Infinity, high = -Infinity; for (const v of values) { if (v < low) low = v; if (v > high) high = v; } return low < high ? [low, high] : [low-1, low+1]; };
+function unpack({width, height, low, high, values}) {      // 16-bit steps from low to high; 65535 is missing
+  const bytes = Uint8Array.from(atob(values), c => c.charCodeAt(0)), out = new Float32Array(width*height);
+  for (let i = 0; i < out.length; i++) { const v = bytes[2*i]+256*bytes[2*i+1]; out[i] = v === 65535 ? NaN : low+(high-low)*v/65534; }
+  return {width, height, values: out};
+}
+function parseTable(text) {
+  const rows = text.split(/\r?\n/).map(line => line.trim()).filter(line => line && !line.startsWith("#"))
+    .map(line => line.split(/\s*[,;\t]\s*|\s+/).map(v => /^(nan|na|)$/i.test(v) ? NaN : Number(v)));
+  if (rows.length > 1 && !rows[0].some(Number.isFinite)) rows.shift();      // column names
+  const width = rows[0]?.length;
+  if (rows.length < 2 || width < 2 || rows.some(r => r.length !== width) || !rows.some(r => r.some(Number.isFinite))) throw Error("Use a text file with rows of numbers, all of the same length.");
+  const skip = Math.ceil(Math.max(rows.length, width)/1200), kept = rows.filter((_, i) => i%skip === 0).map(r => r.filter((_, i) => i%skip === 0));
+  return {width: kept[0].length, height: kept.length, values: Float32Array.from(kept.flat()), skip};
+}
+function setOwn(d, title, limits_, unit, error) {
+  own = [d, limits_, unit, error];
+  $("example").querySelector("[value=own]")?.remove();
+  $("example").append(make("option", {value: "own", textContent: title})); $("example").value = "own";
+  useData(...own);
+}
+$("example").append(...Object.entries(EXAMPLES).map(([value, [textContent]]) => make("option", {value, textContent})));
+const useExample = () => { $("note").textContent = ""; return $("example").value === "own" ? useData(...own) : useData(EXAMPLES[$("example").value][1](), [0, 1]); };
+$("example").addEventListener("change", useExample);
+$("open").addEventListener("click", () => $("file").click());
+$("file").addEventListener("change", async () => {
+  const file = $("file").files[0];
+  if (!file) return;
+  try {
+    const d = parseTable(await file.text());
+    setOwn(d, file.name, limitsOf(d.values));
+    $("note").textContent = d.skip > 1 ? `Showing every ${d.skip}th value.` : "";
+  } catch (error) { $("note").textContent = error.message; }
+  $("file").value = "";
+});
+
+// ---- Files and code -------------------------------------------------------
+const current = () => map && JSON.stringify(mapSpec) === JSON.stringify(spec());
+const goodName = name => /^[A-Za-z][A-Za-z0-9_]*$/.test(name) && !name.endsWith("_r");
+const fileName = () => $("name").value+(language === "python" ? ".json" : ".toml");
+const fileText = () => language === "python" ? pythonFile(map.recipe) : juliaFile($("name").value, map);
+function writeCode() {
+  const name = $("name").value, good = goodName(name);
+  $("code").textContent = !good ? "Start the name with a letter, and use\nonly letters, digits and _. Don't end\nit with _r, which means reversed." : language === "python"
+    ? `import huevat as hv\n\n${name} = hv.load("${name}.json")` : `using Huevat\n\nHuevat.load("${name}.toml")\n${name} = huevat(:${name})`;
+  for (const id of ["save", "copy", "copy-file"]) $(id).disabled = !good || !current();
+  all("[data-language]").forEach(b => b.setAttribute("aria-pressed", b.dataset.language === language));
+}
+async function copy(text, message) {
+  try { await navigator.clipboard.writeText(text); }
+  catch {                                   // no clipboard permission here
+    const box = make("textarea", {value: text, style: "position: fixed; opacity: 0"});
+    document.body.append(box); box.select();
+    const worked = document.execCommand("copy");
+    box.remove();
+    if (!worked) message = "This browser didn't allow copying.";
+  }
+  $("saved").textContent = message;
+}
+$("save").addEventListener("click", () => {
+  const url = URL.createObjectURL(new Blob([fileText()], {type: "application/octet-stream"}));
+  make("a", {href: url, download: fileName()}).click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  $("saved").textContent = `Look for ${fileName()} in your downloads, and move it next to your script. If nothing was saved, use “Copy file text”.`;
+});
+$("copy").addEventListener("click", () => copy($("code").textContent, "Code copied. It needs the saved file."));
+$("copy-file").addEventListener("click", () => copy(fileText(), `Paste it into a new file named ${fileName()}.`));
+$("name").addEventListener("input", writeCode);
+all("[data-language]").forEach(b => b.addEventListener("click", () => { language = b.dataset.language; writeCode(); }));
+
+// ---- Start ----------------------------------------------------------------
+for (const family of ["sequential", "diverging"]) {
+  const group = make("optgroup", {label: family === "sequential" ? "Sequential" : "Diverging"});
+  group.append(...Object.keys(MAPS).filter(n => MAPS[n].family === family).map(n => make("option", {value: n, textContent: `${n.replace("_", " ")}: ${MAPS[n].route}`})));
+  $("start").append(group);
+}
+$("start").prepend(make("option", {value: "", textContent: "A ready-made map"}));
+$("start").value = "";
+$("start").addEventListener("change", () => { if ($("start").value) { near = []; change(startFrom($("start").value)); $("start").value = ""; } });
+all("[data-family]").forEach(b => b.addEventListener("click", () => {
+  if (b.dataset.family === state.family) return;
+  near = [];
+  const kept = b.dataset.family === "sequential" ? state.colors.length : state.low.length && state.high.length;
+  change(kept ? {family: b.dataset.family, ...(b.dataset.family === "diverging" ? facing(state, state.background) : {})} : {...startFrom(b.dataset.family === "sequential" ? "aurora" : state.background === "light" ? "sunrise" : "bonfire")});
+}));
+// A dark center needs sides that get lighter, so mirror their lightness when the background changes.
+function facing({low, high}, background) {
+  const outward = list => { const J = list.map(lightness); return background === "light" ? Math.min(...J) < 65 : Math.max(...J) > 48; };
+  if (outward(low) && outward(high)) return {low, high};
+  const turn = list => list.map(c => { const [J, a, b] = hexToUcs(c); return usable(fromUcs(113-J, a, b)); });
+  return {low: turn(low), high: turn(high)};
+}
+all("[data-background]").forEach(b => b.addEventListener("click", () => {
+  const background = b.dataset.background;
+  if (background === state.background) return;
+  near = [];
+  change({background, ...(state.family === "diverging" ? facing(state, background) : {})});
+}));
+// A diverging map is reversed by swapping its sides, so that "Low side" stays true.
+$("reverse").addEventListener("click", () => {
+  if (state.family === "sequential") return change({reversed: !state.reversed});
+  near = [...near].reverse();
+  change({low: state.high, high: state.low});
+});
+$("undo").addEventListener("click", () => { if (past.length) { near = []; state = JSON.parse(past.pop()); refresh(); } });
+$("map").addEventListener("click", e => {
+  if (!map) return;
+  const p = e.offsetX/$("map").clientWidth, key = state.family === "sequential" ? "colors" : p < .5 ? "low" : "high";
+  addAt(key, levelAt(key, p, levelRange(key)));
+});
+if (GIVEN?.values) {
+  setOwn(unpack(GIVEN), GIVEN.name || "Your data", GIVEN.limits || [GIVEN.low, GIVEN.high], GIVEN.unit, GIVEN.error);
+  if (GIVEN.skip > 1) $("note").textContent = `Showing every ${GIVEN.skip}th value.`;
+} else useExample();
+if (!fromAddress()) Object.assign(state, startFrom("aurora"));
+refresh();
+</script>
+</body>
+</html>

@@ -81,6 +81,44 @@ def test_measure_reports_each_diverging_arm():
     assert len(uniform.measure(hv.load(old["spectral"]))["arms"]) == 2
 
 
+def _slopes_match(evaluate, x):
+    import numpy as np
+    exact, h = evaluate(x)[1](), 1e-5
+    for k, slope in enumerate(exact):
+        if slope is not None:
+            measured = [(np.atleast_1d(evaluate(x+h*e)[0][k])-evaluate(x-h*e)[0][k])/(2*h) for e in np.eye(len(x))]
+            assert np.abs(np.atleast_2d(slope)-np.stack(measured, axis=-1)).max() < 1e-6
+
+
+@pytest.mark.parametrize("color", ["#ff0000", "#0072b2", "#8a7f6c"])
+def test_solver_uses_exact_slopes(color):
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("scipy"), pytest.importorskip("colorspacious")
+    from huevat import _cam16 as cam
+    from huevat._route_design import _Curve
+    from huevat._uniform_design import _Problem
+    from huevat.space import from_hex
+    target = cam.from_srgb(np.array(from_hex(color)))
+    problem = _Problem(target)
+    for start in problem.starts():
+        _slopes_match(problem._evaluate, start+.05*np.sin(np.arange(len(start))))
+        _slopes_match(_Curve(np.array([[15., 5, -9], target, [90, -3, 8]]), 12., 95., 1., False).evaluate, start)
+
+
+def test_fast_sampling_equals_at():
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("colorspacious")
+    from huevat._screening import _dense
+    from huevat.space import oklab_to_srgb
+    for g in (hv.gradient("cobalt"), hv.gradient("geode").reversed()):
+        exact = [g.at(i/256) for i in range(257)]
+        assert g._samples(257) == exact
+        assert np.abs(_dense(g, 257)-exact).max() < 1e-12
+        middle = [((c[3]*.5+c[2])*.5+c[1])*.5+c[0] for c in g._recipe["segments"][3]]
+        t = sum(g._recipe["knots"][3:5])/2
+        assert np.abs(np.subtract(g.at(1-t if g._reverse else t), oklab_to_srgb(middle))).max() < 1e-12
+
+
 @pytest.mark.parametrize("color, background", [("reddish", "light"), ("#12345", "light"), ("#123456", "bluish")])
 def test_invalid_requests(color, background):
     with pytest.raises(ValueError):

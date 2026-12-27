@@ -76,3 +76,22 @@ colors in `gradient_info(name)["colors"]`. Step variation is for the less even s
   such a region away from the edge of sRGB looks gray there; put a color on the edge to avoid it.
 - CIEDE2000 finds these maps less even than CAM16-UCS does, by the amounts in the table.
 - No study with human viewers has been done.
+
+## In the studio
+
+The [studio page](API.md#design-a-map-by-hand) has its own solver, written in JavaScript. It builds
+the same kind of path and minimizes the same cost under the same sRGB limits, but as damped
+least squares with an augmented Lagrangian instead of SLSQP. It applies the same checks and limits,
+and `hv.load` repeats them.
+
+We compared it with the Python solver in December 2026:
+
+- We rebuilt the 16 ready-made maps that come from lists of colors. 14 were within 0.05 CAM16-UCS
+  units of the stored map. `mantis_shrimp` and `balance_deep` differed by up to 11 and 12.4.
+- For 44 sets of 3 to 8 random colors, its cost was lower than Python's in 16, higher in 6 and
+  within 2% in 22. A problem with several good paths can end on a different one.
+- All the maps it returned passed `hv.load`, with the same warnings.
+
+So load the file you saved instead of rebuilding the map from its colors. While you drag, the
+page searches only near the last map; when you let go, it searches from every start again.
+Colors that are almost black or white are moved slightly, because a path can't start on the edge of sRGB.

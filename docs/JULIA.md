@@ -99,6 +99,40 @@ heatmap(x, y, rain; color=cgrad(huevat(:kiln_r), 6; categorical=true), clims=(0,
         colorbar_title="Rain (mm)")
 ```
 
+## Colors from your measurement error
+
+`Huevat.bins` makes the bins just wide enough that noise doesn't look like structure. `error` is one
+standard deviation, in the units of the data. Give the plot the colors and limits that it returns:
+
+```julia
+using CairoMakie, Huevat
+
+x = range(-3, 3; length=150)
+y = range(-2, 2; length=100)
+rain = [60exp(-(a - 0.5)^2 / 3 - b^2 / 2) + 3randn() for a in x, b in y]
+
+b = Huevat.bins(:kiln_r, (0, 60); error=3)
+fig, ax, plt = heatmap(x, y, rain; colormap=cgrad(b.colors; categorical=true), colorrange=b.limits)
+Colorbar(fig[1, 2], plt; label="Rain (mm)", ticks=b.edges)
+fig
+```
+
+```julia
+using Plots, Huevat
+
+x = range(-3, 3; length=150)
+y = range(-2, 2; length=100)
+rain = [60exp(-(a - 0.5)^2 / 3 - b^2 / 2) + 3randn() for b in y, a in x]
+
+b = Huevat.bins(:kiln_r, (0, 60); error=3)
+heatmap(x, y, rain; color=cgrad(b.colors; categorical=true), clims=b.limits, colorbar_title="Rain (mm)")
+```
+
+A diverging map needs a center, which gets a neutral bin of its own, as in
+`Huevat.bins(:balance_deep, (-3, 8); error=0.5, center=0)`. For phase, use
+`Huevat.bins(:phase, (-pi, pi); error=0.3)` with `wrapphase`. See the
+[method and its limits](METHODS_BINS.md).
+
 ## Dark figures
 
 ```julia
@@ -184,6 +218,22 @@ plot(x, y, phase_magnitude(phase, coherence); yflip=false, aspect_ratio=:auto)
 
 `phase_magnitude_key()` returns a disc to use as the legend.
 
+## Design your own map
+
+`Huevat.studio()` opens a page where you pick colors and watch the map change. With your own
+matrix, `Huevat.studio(sea; error=0.02, unit="K")` draws it with the map; the first row is at the
+top. Save the map in the page, then load it:
+
+```julia
+using Huevat
+
+Huevat.load("my_map.toml")
+my_map = huevat(:my_map)
+```
+
+In VS Code, write the page to a file with `Huevat.studio(path="studio.html")`, right-click the
+file and choose **Open in Integrated Browser**.
+
 ## Use a map you made in Python
 
 Write it to a file in Python:
@@ -207,7 +257,7 @@ misses simulated color-blindness checks prints a warning.
 
 ## Maintain it
 
-`python tools/build_julia.py` rebuilds the bundled colors after a map changes, and
+`python tools/build_julia.py` rebuilds the bundled colors and the studio page after a map changes, and
 `--check` reports whether they are current. Test with
 `julia --project=julia -e "using Pkg; Pkg.test()"`, and run the examples on this page and in the
 README with `python tools/run_examples.py --julia "julia --project=path/to/env"`. GitHub runs

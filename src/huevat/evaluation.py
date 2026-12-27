@@ -13,7 +13,7 @@ except ImportError as error:
     raise ImportError("Reference evaluation requires huevat[research]") from error
 
 from .references import load_profile
-from .space import contrast, from_hex, to_hex
+from .space import from_hex
 from .vision import simulation_matrix
 
 ALGORITHM_VERSION = "h1-evaluation-v1"
@@ -51,6 +51,18 @@ def _linear(rgb):
 def _encode(rgb):
     # Input is nonnegative here; no invalid power is evaluated on negative RGB.
     return np.where(rgb <= .0031308, 12.92 * rgb, 1.055 * rgb ** (1 / 2.4) - .055)
+
+
+def contrasts(rgb, background):
+    """``space.contrast`` of each color with one background, as a list."""
+    weights = np.array([.2126, .7152, .0722])
+    first, second = _linear(np.asarray(rgb)) @ weights, float(_linear(np.asarray(background)) @ weights)
+    return ((np.maximum(first, second) + .05) / (np.minimum(first, second) + .05)).tolist()
+
+
+def _hexes(rgb):
+    """``space.to_hex`` of each color; both round ties to even."""
+    return ["#%02x%02x%02x" % tuple(row) for row in np.rint(np.asarray(rgb) * 255).astype(int).tolist()]
 
 
 def condition_colors(rgb, condition):
@@ -202,16 +214,18 @@ def evaluate(colors, family, *, context="filled-fields", background="light", enc
                          "reason": "within stated criterion" if passed else
                          ("undefined or non-finite metric" if not finite else "outside stated criterion")})
 
-    unique = len({to_hex(row) for row in rgb})
+    names = _hexes(rgb)
+    unique = len(set(names))
     if family == "categorical" or discrete:
         gate("unique_exported_colors", unique, len(rgb), ">=", "mathematical")
-    contrast_values = [contrast(row, from_hex(profile["background"])) for row in rgb]
+    contrast_values = contrasts(rgb, from_hex(profile["background"]))
     if context == "data-marks":
         gate("background_contrast", min(contrast_values), profile["criteria"]["background_contrast_min"], ">=")
     measured_conditions = {}
-    for condition in profile["conditions"]:
-        rendered, clipping = condition_colors(rgb, condition)
-        lab, cam = _spaces(rendered)
+    # One conversion for every kind of vision; the setup costs more than the colors.
+    seen = [condition_colors(rgb, condition) for condition in profile["conditions"]]
+    spaces = zip(*(np.split(space, len(seen)) for space in _spaces(np.concatenate([rendered for rendered, _ in seen]))))
+    for condition, (rendered, clipping), (lab, cam) in zip(profile["conditions"], seen, spaces):
         normal = condition == "normal"
         full_matrix = family == "categorical" or discrete
         measurement = {"clipping": clipping}
@@ -269,7 +283,7 @@ def evaluate(colors, family, *, context="filled-fields", background="light", enc
     return {"algorithm_version": ALGORITHM_VERSION, "profile": profile["id"],
             "family": family, "encoding": encoding, "discrete": discrete, "count": len(rgb),
             "rgb_sha256": hashlib.sha256(json.dumps(rgb.tolist(), separators=(",", ":")).encode()).hexdigest(),
-            "hex": [to_hex(row) for row in rgb], "background_contrast": contrast_values,
+            "hex": names, "background_contrast": contrast_values,
             "conditions": measured_conditions, "criteria": criteria,
             "grayscale_audit": grayscale_audit,
             "mathematical_pass": all(entry["passed"] for entry in mathematical),

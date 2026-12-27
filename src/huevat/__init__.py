@@ -1,8 +1,10 @@
 """Design a colormap to your requirements, and see the evidence.
 
 ``design`` builds a map, or says which requirement can't be met. ``check`` judges
-any colormap. ``preview`` shows what a colormap can and can't show in your data. All three need ``huevat[design]``. The stored gradients and palettes
-need no other packages, and importing huevat never loads any.
+any colormap. ``preview`` shows what a colormap can and can't show in your data. All
+three need ``huevat[design]``. ``bins`` picks the number of colors that your measurement
+error allows. The stored gradients and palettes need no other packages, and importing
+huevat never loads any.
 """
 
 from .space import (
@@ -53,8 +55,25 @@ def smallest_change(cmap, limits, *, center=None, threshold=1.):
     return run(cmap, limits, center=center, threshold=threshold)
 
 
+def bins(data=None, cmap=None, *, error, limits=None, center=None, unit="", confidence=.95, round_edges=True):
+    from .binning import bins as run
+    return run(data, cmap, error=error, limits=limits, center=center, unit=unit, confidence=confidence, round_edges=round_edges)
+
+
+def studio(data=None, *, limits=None, error=None, unit="", name="Your data", path=None):
+    """Open a page where you design a map by hand and see it change; returns the page's path.
+
+    ``data``, a two-dimensional array, becomes the picture in its preview, drawn with the
+    first row at the top. ``limits`` are the values at the ends of the map, and ``error`` is
+    one standard deviation of your measurement error. With ``path="studio.html"`` the page
+    is written there instead of opened. The page works offline, and your data stay in it.
+    """
+    from ._studio import studio as run
+    return run(data, limits=limits, error=error, unit=unit, name=name, path=path)
+
+
 __all__ = [
-    "design", "check", "preview", "smallest_change", "sequential", "diverging", "cyclic", "phase_magnitude", "phase_magnitude_key",
+    "studio", "design", "check", "preview", "smallest_change", "bins", "sequential", "diverging", "cyclic", "phase_magnitude", "phase_magnitude_key",
     "categorical", "gradient", "gradient_names", "gradient_info",
     "save", "load", "export", "summarize",
     "Gradient", "Palette", "SampledPalette", "QualityReport", "QualityError", "SearchExhaustedError",
