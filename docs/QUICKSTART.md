@@ -55,7 +55,7 @@ The normalizer places zero at the neutral color, even when the range extends
 farther in one direction. Pass `background="dark"` to any palette or gradient
 factory when plotting on a dark background.
 
-There are 31 named gradients, shown in the [README](../README.md#pick-a-map):
+There are 32 named gradients, shown in the [README](../README.md#pick-a-map):
 
 ```python
 copper = hv.gradient("ember")

@@ -13,6 +13,7 @@ lightness 20 to 85 instead.
 | --- | --- | --- | --- |
 | Color | The map passes within `color_tolerance` CAM16-UCS units of it (default 2) | Sets the hue of each side | Sets the hue at +pi/2 |
 | Lightness | The two ends | The center and both ends | The darkest and lightest phase |
+| Smallest change | The worst value shows `show` between `limits` | The typical value does; near the center two sides meet | The worst value does |
 | Background | Low values sit at the end nearer to it | The center sits at the end nearer to it | No effect |
 
 Lightness is CAM16-UCS J', from 0 for black to 100 for white. It is not CIELAB
@@ -28,6 +29,15 @@ L*. The delivered range must be within .5 of the requested one.
   center are searched on a grid. Your hue must be at least as strong as in a loop
   centered on gray. Of the loops that also stay inside sRGB, the one whose
   distant phases differ most over all kinds of vision is kept.
+
+## A change that must be visible
+
+`show` is tested as in [METHODS_BUDGET.md](METHODS_BUDGET.md), with 1% of tolerance. Without
+colors, `design` tests every named map of the kind. Of those that show the change, it returns
+the one with the slowest color change, because a map that shows more than you need also makes
+noise look like detail. Maps that pass the color-blindness checks come first. With colors, the map is built
+as usual and then tested. It isn't bent to make it longer: in trials this led one-color
+maps through gray or into other hues.
 
 ## When a requirement can't be met
 

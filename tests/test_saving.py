@@ -41,7 +41,7 @@ warnings.simplefilter("ignore")
 import huevat as hv
 from huevat.saving import _stored
 designs = [d for d in _stored()]
-assert len(designs) == 2*17+14+2*11
+assert len(designs) == 2*17+15+2*11
 for d in designs + [hv.sequential(), hv.diverging(background="dark").reversed()]:
     loaded = hv.load(hv.export(d))
     assert loaded.report.screen_pass and type(loaded) is type(d)

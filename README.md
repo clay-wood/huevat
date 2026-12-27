@@ -15,8 +15,9 @@ builds every map so that this curve is flat.
 
 You can:
 
-- [pick one of 31 ready-made maps](#pick-a-map), or a palette for lines and categories;
+- [pick one of 32 ready-made maps](#pick-a-map), or a palette for lines and categories;
 - [make your own](#make-your-own-map) from one color, several colors, or a list of requirements;
+- [see what a map hides](#see-what-a-map-hides) in your own data, in your own units;
 - [check any other colormap](#check-any-colormap) and see where it goes wrong.
 
 ## Install
@@ -27,8 +28,8 @@ You can:
 python -m pip install "huevat[matplotlib]"
 ```
 
-Use `huevat[plotly]` or `huevat[ultraplot]` for those libraries. To make or check maps,
-add `design`, as in `"huevat[design,matplotlib]"`.
+Use `huevat[plotly]` or `huevat[ultraplot]` for those libraries. To make, check
+or preview maps, add `design`, as in `"huevat[design,matplotlib]"`.
 
 **Julia:**
 
@@ -107,9 +108,10 @@ and the last seven are diverging.
 
 ### Creative maps
 
-These pass through several colors, so nearby values are easier to tell apart.
+Most of these pass through several colors, so nearby values are easier to tell apart.
+`firefly` keeps to one: black through olive to bright yellow.
 
-![The nine creative maps, each beside a sample field](https://raw.githubusercontent.com/clay-wood/huevat/main/docs/images/maps-creative.png)
+![The ten creative maps, each beside a sample field](https://raw.githubusercontent.com/clay-wood/huevat/main/docs/images/maps-creative.png)
 
 ### Wild maps
 
@@ -137,7 +139,7 @@ About 1 in 12 men and 1 in 200 women are color-blind. We simulate three kinds of
 blindness and repeat the checks for each.
 
 - **These pass every check:** all ten everyday sequential maps, `aurora`, `kiln`,
-  `tidepool`, `foxglove`, `oil_slick`, `supernova` and `hv.cyclic()`.
+  `tidepool`, `foxglove`, `firefly`, `oil_slick`, `supernova` and `hv.cyclic()`.
 - **These are the safest diverging maps.** `regalia` passes for red-green color blindness,
   the common kind, and misses only for the rare blue-yellow kind. `balance_deep`,
   `sunrise`, `hummingbird` and `bonfire` keep two clearly different sides, although one
@@ -330,7 +332,7 @@ This part is in Python and needs `huevat[design]`. A map you make can be used in
 ```python
 import huevat as hv
 
-rust = hv.sequential("#8c2d04")
+rust = hv.sequential("#8c2d04")         # or a color name, such as "firebrick"
 ```
 
 **From two colors**, one for each side of a neutral gray:
@@ -356,15 +358,53 @@ d = hv.design("sequential", "#0072b2", lightness=(20, 90), background="light")
 print(d)                 # what you asked for, what you got, and the results of the checks
 ```
 
-Use the result like any other map:
+Use the result like any other map. A notebook shows its colors when a cell ends with it:
 
 ```python
-from huevat.adapters import matplotlib as hmpl
+import matplotlib.pyplot as plt
 import huevat as hv
 
-cmap = hmpl.colormap(hv.sequential("#8c2d04"))
-hv.save(hv.sequential("#8c2d04"), "rust.json")          # hv.load("rust.json") reads it back
+rust = hv.sequential("#8c2d04")
+plt.imshow([[1, 2], [3, 4]], cmap=rust)
+hv.save(rust, "rust.json")              # hv.load("rust.json") reads it back
 ```
+
+## See what a map hides
+
+Two values look the same if their colors are too close. `preview` works out the smallest
+change that a map can show in your data, in the units of your data. Give it your measurement
+error, and it also marks the detail that is real but hidden.
+
+```python
+import numpy as np
+import huevat as hv
+
+x, y = np.meshgrid(np.linspace(0, 3, 300), np.linspace(0, 2, 200))
+sea = 287 + 2.5*y + 3*np.exp(-((x - 0.8)**2 + (y - 0.8)**2) / 0.2)              # made-up temperatures
+sea += 0.1*np.sin(45*x + 25*y) * np.exp(-((x - 2)**2 + (y - 0.9)**2) / 0.25)    # faint waves
+sea += np.random.default_rng(0).normal(0, 0.02, sea.shape)                      # noise
+
+report = hv.preview(sea, "huevat.cobalt", error=0.02, unit="K")
+print(report)
+fig = report.plot()
+```
+
+![The temperatures in cobalt, the faint waves it hides marked in orange, and the smallest visible change at each value](https://raw.githubusercontent.com/clay-wood/huevat/main/docs/images/example-preview.png)
+
+It works the other way round too. Say which change must show, and `design` finds the calmest
+ready-made map that shows it, or tells you why none can:
+
+```python
+d = hv.design("sequential", limits=(287, 293), show=0.05)
+print(d)
+
+print(hv.smallest_change("viridis", limits=(287, 293)))     # one number, for any colormap
+```
+
+These numbers are estimates. They assume that a color difference of 1 CAM16-UCS unit is just
+visible. People see repeating patterns, like these waves, below that, and can miss small, faint spots above
+it. Change the assumption with `threshold=`. See the
+[method and its limits](https://github.com/clay-wood/huevat/blob/main/docs/METHODS_BUDGET.md).
 
 ## Check any colormap
 
@@ -406,6 +446,7 @@ The details, numbers and sources are in the methods notes:
 [phase](https://github.com/clay-wood/huevat/blob/main/docs/METHODS_PHASE.md) ·
 [requirements](https://github.com/clay-wood/huevat/blob/main/docs/METHODS_DESIGN.md) ·
 [checks](https://github.com/clay-wood/huevat/blob/main/docs/METHODS_CHECK.md) ·
+[smallest visible change](https://github.com/clay-wood/huevat/blob/main/docs/METHODS_BUDGET.md) ·
 [categories](https://github.com/clay-wood/huevat/blob/main/docs/METHODS_MUTED.md)
 
 ## More

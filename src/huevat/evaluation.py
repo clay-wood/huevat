@@ -13,11 +13,18 @@ except ImportError as error:
     raise ImportError("Reference evaluation requires huevat[research]") from error
 
 from .references import load_profile
-from .space import contrast, from_hex, srgb_to_oklab, to_hex
+from .space import contrast, from_hex, to_hex
 from .vision import simulation_matrix
 
 ALGORITHM_VERSION = "h1-evaluation-v1"
 FAMILIES = ("categorical", "sequential", "diverging", "spectral")
+
+
+# The matrices of space.srgb_to_oklab, for whole arrays.
+_OKLAB_CONE = np.array([[.4122214708, .5363325363, .0514459929], [.2119034982, .6806995451, .1073969566],
+                        [.0883024619, .2817188376, .6299787005]])
+_OKLAB = np.array([[.2104542553, .793617785, -.0040720468], [1.9779984951, -2.428592205, .4505937099],
+                   [.0259040371, .7827717662, -.808675766]])
 
 
 def rgb_array(colors):
@@ -64,7 +71,10 @@ def gray_rgb(rgb):
 
 
 def _lab(rgb):
-    return np.array([srgb_to_oklab(row) for row in rgb])
+    linear = _linear(np.asarray(rgb, dtype=float))
+    if not (np.isfinite(linear).all() and linear.min() >= 0 and linear.max() <= 1):
+        raise ValueError("sRGB channels must be in [0, 1]")
+    return (linear@_OKLAB_CONE.T)**(1/3)@_OKLAB.T
 
 
 def _spaces(rgb):

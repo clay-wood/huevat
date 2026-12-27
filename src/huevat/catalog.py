@@ -48,6 +48,9 @@ CREATIVE = {
     "foxglove": ("sequential", "dark", (
         "#0b1c18 #164b2f #3b6d8d #987bf1 #fb9be0 #fff2ed",),
         "near black - deep green - slate blue - violet - pale pink"),
+    "firefly": ("sequential", "dark", (
+        "#0b0c01 #454510 #7d7d25 #b8b83b #fdfd54",),
+        "black - olive - bright yellow"),
     "nebula": ("sequential", "dark", (
         "#121728 #172aaa #9003e3 #de59af #fda697 #f9f8c8",),
         "navy - violet - magenta - peach - cream"),

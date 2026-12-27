@@ -104,10 +104,10 @@ def test_saving_and_plotting():
 
 @pytest.mark.parametrize("arguments, options", [
     (("rainbow", "#0072b2"), {}), (("sequential",), {}), (("diverging", "#0072b2"), {}),
-    (("cyclic", "#0072b2", "#d55e00"), {}), (("sequential", "blue"), {}),
+    (("cyclic", "#0072b2", "#d55e00"), {}), (("sequential", "bluish"), {}),
     (("sequential", "#0072b2"), {"lightness": 50}), (("sequential", "#0072b2"), {"lightness": (90, 20)}),
     (("sequential", "#0072b2"), {"lightness": (-1, 90)}), (("sequential", "#0072b2"), {"lightness": (float("nan"), 90)}),
-    (("sequential", "#0072b2"), {"background": "blue"}), (("sequential", "#0072b2"), {"center": "light"}),
+    (("sequential", "#0072b2"), {"background": "bluish"}), (("sequential", "#0072b2"), {"center": "light"}),
     (("sequential", "#0072b2"), {"cycles": 2}), (("cyclic",), {"cycles": 3}), (("sequential", "#0072b2"), {"color_tolerance": 0})])
 def test_invalid_requests(arguments, options):
     with pytest.raises(ValueError) as caught:

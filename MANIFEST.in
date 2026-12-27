@@ -5,7 +5,7 @@ exclude docs/PACKAGING_AUDIT.md
 recursive-include licenses *.txt
 prune tests
 prune tools
-include tests/test_core.py tests/test_space.py tests/test_gradients.py tests/test_saving.py tests/saved-0.1.0.json tests/test_uniform.py tests/test_phase.py tests/test_diverging.py tests/test_route.py tests/test_wrapped.py tests/test_julia.py tests/test_checker.py tests/test_muted.py tests/test_designer.py
+include tests/test_core.py tests/test_space.py tests/test_gradients.py tests/test_saving.py tests/saved-0.1.0.json tests/test_uniform.py tests/test_phase.py tests/test_diverging.py tests/test_route.py tests/test_wrapped.py tests/test_julia.py tests/test_checker.py tests/test_muted.py tests/test_designer.py tests/test_budget.py tests/test_display.py
 recursive-include examples *.py *.md
 prune research
 prune artifacts

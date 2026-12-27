@@ -11,10 +11,15 @@ requirements, and see the evidence. It breaks code written for 0.1.0.
 - `hv.sequential(color)` and `hv.diverging(low, high)` build maps with equal steps
   in CAM16-UCS. Without colors they return the built-in blue and blue to brick red maps.
 - Both also take lists of colors, and build an evenly stepped map that passes near them.
-- 31 named gradients in three groups: everyday, creative and wild. Creative and wild ones
+- 32 named gradients in three groups: everyday, creative and wild. Creative and wild ones
   have one version for any background.
 - `hv.cyclic()`, `hv.phase_magnitude()` and `hv.phase_magnitude_key()` color
   wrapped phase.
+- `hv.preview()` shows the smallest change that a colormap can show in your data, in the
+  units of the data, and marks real detail that it hides. `hv.smallest_change()` gives the
+  number alone, and `hv.design(..., limits=, show=)` finds a map that shows a given change.
+- Gradients and palettes work directly as `cmap=` in Matplotlib, and notebooks show their colors.
+- Colors can be CSS names, such as `"firebrick"`.
 - Muted is the categorical palette, for 2 to 12 categories.
 - Plots.jl and Makie.jl support, in the `julia` folder. `centered` keeps zero on the neutral
   color when the limits are uneven.
@@ -24,7 +29,7 @@ requirements, and see the evidence. It breaks code written for 0.1.0.
 | 0.1.0 | 0.2.0 |
 | --- | --- |
 | `sequential(color=...)`, `diverging(colors=(a, b))` | `sequential(color)`, `diverging(a, b)`; the colors they return are different |
-| Eighteen named gradients | 31 others, listed by `gradient_names()`; the ones that kept their name (such as `cobalt` and `orchid`) have new colors |
+| Eighteen named gradients | 32 others, listed by `gradient_names()`; the ones that kept their name (such as `cobalt` and `orchid`) have new colors |
 | `optimized_discrete(g, n)` | `g.discrete(n, optimize=True)` |
 | `known_counts`, `nearby_counts` | Removed; `g.discrete(n)` raises an error if `n` fails |
 | `export(d).write(path)` | `save(d, path)`; `export(d)` now returns text |

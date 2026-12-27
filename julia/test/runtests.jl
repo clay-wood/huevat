@@ -6,7 +6,7 @@ channels(c) = (red(c), green(c), blue(c))
 gap(a, b) = maximum(abs.(channels(a) .- channels(b)))
 
 @testset "bundled maps" begin
-    @test length(Huevat.available()) == 52
+    @test length(Huevat.available()) == 53
     @test huevat(:ember) isa ColorScheme
     @test huevat(:ember_d).colors != huevat(:ember).colors
     @test huevat("ember_d_r").colors == reverse(huevat(:ember_d).colors)

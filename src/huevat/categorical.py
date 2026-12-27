@@ -17,7 +17,7 @@ MUTED = {
 }
 
 
-@dataclass(frozen=True, repr=False)
+@dataclass(frozen=True, repr=False, eq=False)
 class CategoricalPalette(Palette):
     """Hex colors for one number of categories; the recipe keeps the unrounded design."""
     def to_recipe(self):

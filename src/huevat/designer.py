@@ -10,6 +10,8 @@ import math
 import warnings
 from dataclasses import dataclass
 
+from ._color_names import as_hex
+from .budget import THRESHOLD, _digits, _judge, _Scale, _threshold, stored_options
 from .checker import KINDS, CheckReport, check
 from .gradients import Gradient, QualityError, SearchExhaustedError, background_rgb
 from .space import from_hex, linearize
@@ -29,6 +31,7 @@ END_TOLERANCE = .5              # J' units; how closely a requested range must b
 DIVERGING_COLORS = ("#0072b2", "#cc4024")
 PHASE_FALLBACK = (20., 85.)     # lightness of a phase map whose largest loop fails
 BISECTIONS = 5
+SHOW_TOLERANCE = .01            # how closely a requested smallest change must be met
 # What a failed check means for the person who set the requirements.
 REASONS = (("lightness_span", "the lightness range is too narrow"),
            ("opposite_arm_separation_min", "the two sides look too much alike"),
@@ -71,6 +74,12 @@ class Design:
                          + ["", str(self.evidence)])
 
     __repr__ = __str__
+
+    def _repr_html_(self):
+        from base64 import b64encode
+        from html import escape
+        picture = b64encode(self.map._repr_png_()).decode()
+        return f'<img alt="The colors of the map" src="data:image/png;base64,{picture}"><pre>{escape(str(self))}</pre>'
 
 
 class _Unmet(Exception):
@@ -203,7 +212,89 @@ def _lightness(value):
     return low, high
 
 
-def design(kind, *colors, lightness=None, background="light", center=None, cycles=1, color_tolerance=COLOR_TOLERANCE):
+class _Budget:
+    """The smallest visible change that was asked for, and what a map delivers."""
+
+    def __init__(self, kind, limits, show, threshold):
+        if limits is None and kind == "cyclic":
+            limits = -math.pi, math.pi
+        if limits is None:
+            raise ValueError("show needs limits=(low, high), the data values at the two ends of the map")
+        self.kind, self.scale, self.threshold = kind, _Scale(limits), _threshold(threshold)
+        if show is not None:
+            if isinstance(show, bool) or not isinstance(show, (int, float)) or not 0 < show < math.inf:
+                raise ValueError("show must be a positive number, in the units of the data")
+        self.show = show
+        self.span = float(self.scale.values[-1]-self.scale.values[0])
+
+    def reading(self, row):
+        """The worst value, except that a diverging map is read away from its center, where two sides meet."""
+        return row["typical" if self.kind == "diverging" else "worst"]
+
+    def measure(self, gradient):
+        table = np.array([gradient.at(i/1024) for i in range(1025)])
+        return self.reading(_judge(table, self.scale, self.threshold)[1]["normal"])
+
+    def met(self, value):
+        return self.show is None or value <= self.show*(1+SHOW_TOLERANCE)
+
+    def stored(self, background):
+        """Built-in maps that show enough, calmest first. Those safe for color blindness lead."""
+        options = stored_options(self.kind, self.scale, self.threshold, background)
+        good = [o for o in options if self.met(self.reading(o))]
+        return sorted(good, key=lambda o: (not o["color_vision_safe"], -o["typical"])), options
+
+    def row(self, value):
+        return {"name": "Smallest change", "requested": "any" if self.show is None else f"{self.show:g}", "produced": _digits(value)}
+
+    def advice(self, value):
+        return f"Limits {_digits(self.span*self.show/value)} apart instead of {self.span:g} would also do it."
+
+
+def _pick(budget, background, shown):
+    """Without a color, the calmest built-in map that shows the requested change."""
+    from .catalog import gradient, gradient_info
+    good, options = budget.stored(background)
+    if not good:
+        best = min(budget.reading(o) for o in options)
+        reachable = _round_up(best)
+        raise RequirementError(f"No built-in {budget.kind} map can show a change of {budget.show:g} here. The finest shows "
+                               f"{_digits(best)}. {budget.advice(best)}", "show", [{"show": reachable}])
+    name = good[0]["name"]
+    result = gradient(name)
+    got = _range(result)
+    return result, [{"name": "Map", "requested": "any", "produced": name}, budget.row(budget.reading(good[0])),
+                    {"name": "Lightness", "requested": "any", "produced": f"{got[0]:.1f} to {got[1]:.1f}"},
+                    {"name": "Background", "requested": shown, "produced": "one version for any background"
+                     if gradient_info(name)["group"] != "everyday" else "a version made for it"}]
+
+
+def _round_up(value):
+    """Two significant digits, rounded up so that the result is met."""
+    step = 10.**(math.floor(math.log10(value))-1)
+    return float(f"{math.ceil(value/step-1e-9)*step:.3g}")
+
+
+def _too_coarse(budget, value, colors, lightness, attempt, background):
+    """The map was built, but its colors change too slowly for the requested detail."""
+    suggestions, hints = [{"show": _round_up(value)}], []
+    if lightness:
+        try:
+            if budget.met(budget.measure(attempt(None)[0])):
+                suggestions.insert(0, {"lightness": None})
+                hints.append("It works without the lightness range.")
+        except _Unmet:
+            pass
+    good, _ = budget.stored(background)
+    if good:
+        hints.append(f"The built-in map {good[0]['name']} shows it; leave out the color{'s' if len(colors) > 1 else ''} to get it.")
+    hints.append(budget.advice(value))
+    made = f"A map from {' and '.join(colors)}" if colors else "This map"
+    return RequirementError(f"{made} can show changes of {_digits(value)} here, not {budget.show:g}. {' '.join(hints)}", "show", suggestions)
+
+
+def design(kind, *colors, lightness=None, background="light", center=None, cycles=1, color_tolerance=COLOR_TOLERANCE,
+           limits=None, show=None, threshold=THRESHOLD):
     """Build a map from requirements. Returns a ``Design``.
 
     ``kind`` is "sequential", "diverging" or "cyclic". A sequential map takes one
@@ -215,20 +306,27 @@ def design(kind, *colors, lightness=None, background="light", center=None, cycle
     values of a sequential map, and the center of a diverging one, sit at the end
     of the range that is nearer to it; ``center`` overrides that for diverging maps.
 
+    ``show`` is the smallest change in your data that must be visible, and ``limits``
+    are the data values at the two ends of the map. Without colors, this picks the
+    calmest built-in map that shows it. ``threshold`` is the color difference that
+    counts as visible, in CAM16-UCS units; see ``huevat.preview``.
+
     Raises ``RequirementError`` when a requirement can't be met. The error names it
     and, where a nearby lightness range works, suggests that range.
     """
     if kind not in KINDS:
         raise ValueError("kind must be sequential, diverging or cyclic")
+    budget = None if limits is None and show is None else _Budget(kind, limits, show, threshold)
+    pick = show is not None and not colors and kind != "cyclic"
+    if pick and (lightness is not None or center is not None):
+        raise ValueError("lightness and center need a color. Without one, design picks a built-in map")
     if kind == "diverging" and not colors:
         colors = DIVERGING_COLORS
     counts = {"sequential": (1,), "diverging": (2,), "cyclic": (0, 1)}[kind]
-    if len(colors) not in counts:
+    if len(colors) not in counts and not pick:
         raise ValueError({"sequential": "A sequential map needs one color", "diverging": "A diverging map needs two colors",
                           "cyclic": "A cyclic map takes at most one color"}[kind])
-    for color in colors:
-        from_hex(color)
-    colors = tuple(c.lower() for c in colors)
+    colors = tuple(map(as_hex, colors))
     if center is not None and (kind != "diverging" or center not in ("light", "dark")):
         raise ValueError("center must be light or dark, and applies to diverging maps only")
     if isinstance(cycles, bool) or cycles not in DEFAULTS or (cycles != 1 and kind != "cyclic"):
@@ -237,18 +335,28 @@ def design(kind, *colors, lightness=None, background="light", center=None, cycle
         raise ValueError("color_tolerance must be a positive number")
     lightness = None if lightness is None else _lightness(lightness)
     rgb = background_rgb(background)
-    if center is None:
-        center = "light" if sum(w*linearize(c) for w, c in zip((.2126, .7152, .0722), rgb)) > .2 else "dark"
+
+    side = "light" if sum(w*linearize(c) for w, c in zip((.2126, .7152, .0722), rgb)) > .2 else "dark"
+    center = center or side
 
     def attempt(lightness, strongest=1.):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", ColorVisionWarning)
             return _build(kind, colors, lightness, rgb, center, cycles, color_tolerance, strongest)
 
-    try:
-        result, rows = attempt(lightness)
-    except _Unmet as error:
-        raise _explain(error, attempt, kind, colors, lightness) from None
+    if pick:
+        shown = background if isinstance(background, str) else "#%02x%02x%02x" % tuple(round(255*c) for c in rgb)
+        result, rows = _pick(budget, side, shown)
+    else:
+        try:
+            result, rows = attempt(lightness)
+        except _Unmet as error:
+            raise _explain(error, attempt, kind, colors, lightness) from None
+        if budget:
+            value = budget.measure(result)
+            if not budget.met(value):
+                raise _too_coarse(budget, value, colors, lightness, attempt, side)
+            rows.insert(-1, budget.row(value))
     if isinstance(background, str):
         rows[-1]["requested"] = background
     evidence = check(result, kind=kind)

@@ -81,7 +81,7 @@ def test_measure_reports_each_diverging_arm():
     assert len(uniform.measure(hv.load(old["spectral"]))["arms"]) == 2
 
 
-@pytest.mark.parametrize("color, background", [("red", "light"), ("#12345", "light"), ("#123456", "blue")])
+@pytest.mark.parametrize("color, background", [("reddish", "light"), ("#12345", "light"), ("#123456", "bluish")])
 def test_invalid_requests(color, background):
     with pytest.raises(ValueError):
         uniform.sequential(color, background=background)

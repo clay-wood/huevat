@@ -29,6 +29,7 @@ KNOTS = 7                       # piecewise-linear turning rate d(theta)/dt
 GRID, FINE_GRID = 129, 513      # collocation samples: search, then repair between samples
 SEGMENTS = 32                   # cubic Oklab segments in the delivered recipe
 MARGIN = 5e-4                   # linear-sRGB distance kept from the gamut boundary
+MOST_EVALUATIONS = 250          # solves that settle need fewer; the rest go round without fitting
 RESIDUAL = 2e-4                 # largest accepted constraint violation
 WEIGHTS = {"turning": .002, "hue_drift": 3., "excess_chroma": 6., "light_end_chroma": .1, "light_end_drop": .001}
 ACCEPTABLE_COST = .35           # above this the path detours; prefer less chroma
@@ -60,6 +61,10 @@ def _path(x, dark, n):
     a = x[:, 0:1]+x[:, 3:4]*integrate(np.cos(theta))
     b = x[:, 1:2]+x[:, 3:4]*integrate(np.sin(theta))
     return np.stack([dark+(x[:, 4:5]-dark)*t, a, b], axis=-1), turning
+
+
+class _Stalled(Exception):
+    """A solve used up its evaluations without settling."""
 
 
 class _Problem:
@@ -103,6 +108,9 @@ class _Problem:
             h = 1e-6
             batch = self._evaluate(np.vstack([x, x+h*np.eye(len(x))]))
             self.key = x.tobytes()
+            self.evaluations += 1
+            if self.evaluations > MOST_EVALUATIONS:
+                raise _Stalled
             self.cached = [(v[0], ((v[1:]-v[0])/h).T) for v in batch]
         return self.cached
 
@@ -110,13 +118,20 @@ class _Problem:
         angle = np.arctan2(self.target[2], self.target[1])
         bounds = [(-60, 60)]*2+[(angle-2*np.pi, angle+2*np.pi), (0, 150), (self.lowest_light, self.light)]+[(-30, 30)]*KNOTS
         start = np.clip(start, *np.array(bounds).T)
-        result = minimize(lambda x: self.values(x)[0][0], start, jac=lambda x: self.values(x)[0][1],
-                          method="SLSQP", bounds=bounds, options={"maxiter": 150, "ftol": 1e-7},
-                          constraints=[{"type": "eq", "fun": lambda x: self.values(x)[1][0], "jac": lambda x: self.values(x)[1][1]},
-                                       {"type": "ineq", "fun": lambda x: self.values(x)[2][0], "jac": lambda x: self.values(x)[2][1]}])
+        self.key, self.evaluations = None, 0
+        try:
+            result = self._minimize(start, bounds)
+        except _Stalled:
+            return None
         cost, point, gamut = self._evaluate(result.x[None])
         residual = float(max(np.abs(point).max(), -gamut.min()))
         return (float(cost[0]), result.x) if np.isfinite(residual) and residual <= RESIDUAL else None
+
+    def _minimize(self, start, bounds):
+        return minimize(lambda x: self.values(x)[0][0], start, jac=lambda x: self.values(x)[0][1],
+                          method="SLSQP", bounds=bounds, options={"maxiter": 150, "ftol": 1e-7},
+                          constraints=[{"type": "eq", "fun": lambda x: self.values(x)[1][0], "jac": lambda x: self.values(x)[1][1]},
+                                       {"type": "ineq", "fun": lambda x: self.values(x)[2][0], "jac": lambda x: self.values(x)[2][1]}])
 
     def starts(self):
         """One clockwise and one counterclockwise loop through the target."""
@@ -139,6 +154,9 @@ def _candidates(target, lightness=None, tolerance=np.inf, strongest=1.):
         if (1-scale)*np.hypot(*target[1:]) > tolerance:
             return
         problem = _Problem(np.r_[target[0], scale*target[1:]], lightness=lightness)
+        linear = cam.to_linear(problem.target)
+        if min(linear.min(), 1-linear.max()) < MARGIN/2:
+            continue                        # the color itself is on the edge of sRGB
         solved = sorted((s for s in map(problem.solve, problem.starts()) if s), key=lambda s: s[0])
         for cost, x in solved:
             if cost <= ACCEPTABLE_COST:

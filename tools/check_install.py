@@ -44,7 +44,7 @@ for background in ('light', 'dark'):
     assert hv.load(hv.export(palette)).colors == palette.colors
 assert hv.categorical(8).colors == hv.categorical(12).colors[:8]
 assert not hasattr(hv, 'multihue') and not hasattr(hv, 'spectral')
-assert len(hv.gradient_names()) == 31
+assert len(hv.gradient_names()) == 32
 for name in hv.gradient_names():
     for background in ('light', 'dark'):
         gradient = hv.gradient(name, background=background)

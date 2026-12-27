@@ -60,7 +60,7 @@ def test_repeated_colormap_is_cached_but_independent():
 
 def test_register_named():
     names = hmpl.register_named()
-    assert hmpl.register_named() == names and len(names) == 4*17+2*14
+    assert hmpl.register_named() == names and len(names) == 4*17+2*15
     for name in names:
         key = name.removeprefix("huevat.")
         source = hv.gradient(key)

@@ -14,9 +14,12 @@ Start with the [quick start](QUICKSTART.md) or the [palette gallery](../README.m
 | `sequential(color=None, background="light")` | Ordered values from low to high; one color or a list, which need `design` |
 | `diverging(low=None, high=None, center=None, background="light")` | Values on either side of a center; one color or a list for each side, which need `design` |
 | `cyclic(color=None, cycles=1, background="light")` | Wrapped phase; needs `design` |
-| `gradient(name, background=None)` | One of 31 named gradients; everyday ones default to light, `_d` selects dark, `_r` reverses |
+| `gradient(name, background=None)` | One of 32 named gradients; everyday ones default to light, `_d` selects dark, `_r` reverses |
 | `gradient_names(family=None, group=None)` | List them, optionally by `"sequential"` or `"diverging"`, and by `"everyday"`, `"creative"` or `"wild"` |
 | `gradient_info(name)` | Read the colors a named gradient was built from |
+
+Colors are hex strings such as `"#0072b2"` or CSS names such as `"firebrick"`.
+In Matplotlib, a gradient or palette works directly as `cmap=`. Notebooks show its colors.
 
 The categorical colors are one fixed list, called Muted: `categorical(5)` is the
 first five colors of `categorical(12)`. See the [method and its limits](METHODS_MUTED.md).
@@ -83,6 +86,31 @@ it and, where it finds one, suggests a nearby lightness range that works.
 sequential map may miss your color, `center` places the center of a diverging
 map, and `cycles` applies to cyclic maps. Requires `design`. See the
 [method and its limits](METHODS_DESIGN.md).
+
+`limits=(low, high)` and `show=0.1` ask for a map in which a change of 0.1 in your
+data is visible, when its ends stand for `low` and `high`. Without colors, `design` picks the
+calmest named map that shows it. With colors, it builds the map and raises
+`RequirementError` if the map can't show it. See [Preview your data](#preview-your-data)
+for `threshold`.
+
+## Preview your data
+
+```python
+report = hv.preview(data, "viridis", error=0.1, unit="K")    # needs design
+print(report)
+report.smallest_change     # one number, in the units of the data
+report.hidden              # marks real detail that the colors hide
+report.plot()              # needs matplotlib
+hv.smallest_change("viridis", limits=(270, 310))
+```
+
+`preview(data, cmap="huevat.cobalt", limits=None, center=None, error=None, unit="", threshold=1.0, size=15)`
+takes a two-dimensional array and anything `check` accepts. `limits` are the values at the
+ends of the map, by default the range of the data. `center` puts a value on the middle color.
+`error` is one standard deviation of your measurement error. `threshold` is the color
+difference that counts as visible, in CAM16-UCS units. `size` is the width in pixels of the
+surroundings that fine detail is compared with. See the
+[method and its limits](METHODS_BUDGET.md).
 
 ## Check any colormap
 

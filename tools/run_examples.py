@@ -19,7 +19,7 @@ import warnings
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGES = ROOT/"docs/images"
-PAGES = ("README.md", "examples/README.md", "docs/QUICKSTART.md", "docs/JULIA.md", "docs/METHODS_ROUTE.md")
+PAGES = ("README.md", "examples/README.md", "docs/QUICKSTART.md", "docs/JULIA.md", "docs/METHODS_ROUTE.md", "docs/METHODS_BUDGET.md")
 BLOCK = re.compile(r"^```(\w+)\n(.*?)^```\n(?:\s*!\[[^\]]*\]\([^)]*?([\w-]+\.png)\))?", re.S | re.M)
 
 

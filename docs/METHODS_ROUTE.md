@@ -54,6 +54,7 @@ colors in `gradient_info(name)["colors"]`. Step variation is for the less even s
 | `kiln` | 6 | 0.6, 1.2 | under 0.1% | 14% |
 | `tidepool` | 6 | 0.3, 0.4 | under 0.1% | 10% |
 | `foxglove` | 6 | 0.9, 2.1 | under 0.1% | 15% |
+| `firefly` | 5 | 2.0, 3.5 | under 0.1% | 12% |
 | `nebula` | 6 | 0.2, 0.3 | under 0.1% | 22% |
 | `sunrise` | 8 | 0.2, 0.3 | 0.6% | 12% |
 | `hummingbird` | 6 | 1.0, 1.2 | 0.6% | 18% |

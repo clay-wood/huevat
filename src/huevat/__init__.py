@@ -1,7 +1,7 @@
 """Design a colormap to your requirements, and see the evidence.
 
 ``design`` builds a map, or says which requirement can't be met. ``check`` judges
-any colormap. Both need ``huevat[design]``. The stored gradients and palettes
+any colormap. ``preview`` shows what a colormap can and can't show in your data. All three need ``huevat[design]``. The stored gradients and palettes
 need no other packages, and importing huevat never loads any.
 """
 
@@ -31,10 +31,11 @@ from .saving import export, save, load
 from ._version import __version__
 
 
-def design(kind, *colors, lightness=None, background="light", center=None, cycles=1, color_tolerance=2.):
+def design(kind, *colors, lightness=None, background="light", center=None, cycles=1, color_tolerance=2.,
+           limits=None, show=None, threshold=1.):
     from .designer import design as run
     return run(kind, *colors, lightness=lightness, background=background, center=center, cycles=cycles,
-               color_tolerance=color_tolerance)
+               color_tolerance=color_tolerance, limits=limits, show=show, threshold=threshold)
 
 
 def check(cmap, *, kind=None):
@@ -42,8 +43,18 @@ def check(cmap, *, kind=None):
     return run(cmap, kind=kind)
 
 
+def preview(data, cmap="huevat.cobalt", *, limits=None, center=None, error=None, unit="", threshold=1., size=15):
+    from .budget import preview as run
+    return run(data, cmap, limits=limits, center=center, error=error, unit=unit, threshold=threshold, size=size)
+
+
+def smallest_change(cmap, limits, *, center=None, threshold=1.):
+    from .budget import smallest_change as run
+    return run(cmap, limits, center=center, threshold=threshold)
+
+
 __all__ = [
-    "design", "check", "sequential", "diverging", "cyclic", "phase_magnitude", "phase_magnitude_key",
+    "design", "check", "preview", "smallest_change", "sequential", "diverging", "cyclic", "phase_magnitude", "phase_magnitude_key",
     "categorical", "gradient", "gradient_names", "gradient_info",
     "save", "load", "export", "summarize",
     "Gradient", "Palette", "SampledPalette", "QualityReport", "QualityError", "SearchExhaustedError",

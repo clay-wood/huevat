@@ -80,8 +80,8 @@ def test_phase_magnitude_missing_values_and_key():
         uniform.phase_magnitude(0., 1.2)
 
 
-@pytest.mark.parametrize("arguments", [{"cycles": 0}, {"cycles": 3}, {"cycles": True}, {"color": "red"},
-                                       {"color": "#808080"}, {"background": "blue"}])
+@pytest.mark.parametrize("arguments", [{"cycles": 0}, {"cycles": 3}, {"cycles": True}, {"color": "reddish"},
+                                       {"color": "#808080"}, {"background": "bluish"}])
 def test_invalid_requests(arguments):
     with pytest.raises(ValueError):
         uniform.cyclic(**arguments)

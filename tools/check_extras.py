@@ -29,7 +29,7 @@ warnings.simplefilter('ignore')
 g = hv.diverging()
 p = g.discrete()
 assert len(p) == 9 and p.colors[4] == hv.to_hex(g.at(.5))
-assert len(hv.gradient_names()) == 31
+assert len(hv.gradient_names()) == 32
 assert hv.load(hv.export(p)).colors == p.colors
 allowed = {
  'design': {'numpy','scipy','colorspacious'},

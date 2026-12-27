@@ -206,7 +206,7 @@ def _screen(path, cycles):
             "scope": "model evenness and simulated color vision on a finite grid; not a human-discrimination result"}
 
 
-@dataclass(frozen=True, repr=False)
+@dataclass(frozen=True, repr=False, eq=False)
 class PhaseMap(Gradient):
     """A gradient whose two ends are one color. ``at(0)`` is -pi and ``at(1)`` is +pi."""
 

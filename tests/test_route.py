@@ -66,7 +66,7 @@ def test_save_load_check_and_discrete(maps):
 
 @pytest.mark.parametrize("call, message", [
     (lambda: hv.sequential(["#0072b2"]), "2 to 16"),
-    (lambda: hv.sequential(["#0072b2", "red"]), "hex|color"),
+    (lambda: hv.sequential(["#0072b2", "reddish"]), "not a color"),
     (lambda: hv.sequential(["#0072b2", "#0072b3"]), "lightness"),
     (lambda: hv.diverging(["#0072b2"], "#b2182b"), "both"),
     (lambda: hv.diverging([], ["#b2182b"]), "1 to 16"),

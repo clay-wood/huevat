@@ -6,6 +6,8 @@ import json
 import math
 from types import MappingProxyType
 
+from ._color_names import as_hex
+from ._display import Plottable
 from .space import from_hex, in_gamut, oklab_to_srgb, srgb_to_oklab, distance, to_hex
 
 
@@ -71,8 +73,8 @@ class QualityReport(Mapping):
         return self._values.get("screen_pass", False)
 
 
-@dataclass(frozen=True)
-class Palette(Sequence):
+@dataclass(frozen=True, eq=False)
+class Palette(Plottable, Sequence):
     """Immutable exported hex colors, with the count-specific report."""
     colors: tuple
     report: QualityReport
@@ -100,6 +102,15 @@ class Palette(Sequence):
     def rgb(self):
         return tuple(map(from_hex, self.colors))
 
+    def _identity(self):
+        return fingerprint(list(self.colors))
+
+    def _table(self):
+        return list(self.colors)
+
+    def _columns(self):
+        return [color for color in self.rgb for _ in range(48)]
+
     def labeled(self, labels):
         """Return a copy with one label per color. Labels are kept by ``huevat.save``."""
         return replace(self, labels=labels)
@@ -125,9 +136,9 @@ def background_rgb(value):
     if value in ("light", "dark"):
         return from_hex("#ffffff" if value == "light" else "#121212")
     if isinstance(value, str):
-        return from_hex(value)
+        return from_hex(as_hex(value))
     if not isinstance(value, (tuple, list)) or len(value) != 3:
-        raise ValueError("Background must be light, dark, #rrggbb, or an RGB triple")
+        raise ValueError("Background must be light, dark, a color, or an RGB triple")
     result = tuple(_finite(v, "Background channel") for v in value)
     if not in_gamut(result, tolerance=0):
         raise ValueError("Background RGB must be in [0, 1]")
@@ -147,8 +158,8 @@ def _arc_bound(segments):
     return total
 
 
-@dataclass(frozen=True)
-class Gradient:
+@dataclass(frozen=True, eq=False)
+class Gradient(Plottable):
     """Piecewise cubic Oklab path; construction is through checked factory calls."""
     _recipe: Mapping
     _report: QualityReport
@@ -171,6 +182,15 @@ class Gradient:
 
     def __repr__(self):
         return f"Gradient(family={self.family!r}, background={to_hex(self.background)!r}, screen_pass={self.report.screen_pass}, reversed={self._reverse})"
+
+    def _identity(self):
+        return self.to_recipe()["sha256"]
+
+    def _table(self):
+        return [self.at(i/1024) for i in range(1025)]
+
+    def _columns(self):
+        return [self.at(i/511) for i in range(512)]
 
     def at(self, t):
         """Return floating-point encoded sRGB; no optimization or channel repair."""
@@ -279,7 +299,7 @@ def _count_fits(gradient, n, context):
         raise ConstraintConflictError(f"{n} bins require at least {(n-1)*minimum:.3g} Oklab path length; this path's upper bound is {bound:.3g}. Reduce n.", report)
 
 
-@dataclass(frozen=True, repr=False)
+@dataclass(frozen=True, repr=False, eq=False)
 class SampledPalette(Palette):
     """Colors picked from a gradient, with their positions and the gradient's recipe."""
     positions: tuple
@@ -347,7 +367,7 @@ def summarize_misses(missed):
     return result
 
 
-@dataclass(frozen=True, repr=False)
+@dataclass(frozen=True, repr=False, eq=False)
 class WarningGradient(Gradient):
     """A constant-speed gradient whose simulated color-vision misses are warnings, not failures."""
 
@@ -361,6 +381,6 @@ class WarningGradient(Gradient):
         return report
 
 
-@dataclass(frozen=True, repr=False)
+@dataclass(frozen=True, repr=False, eq=False)
 class DivergingMap(WarningGradient):
     """A constant-speed diverging gradient."""

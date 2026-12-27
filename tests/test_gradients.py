@@ -12,9 +12,9 @@ pytestmark = pytest.mark.filterwarnings("ignore::huevat.ColorVisionWarning")
 
 
 def test_names_suffixes_and_settings():
-    assert len(hv.gradient_names()) == 31
+    assert len(hv.gradient_names()) == 32
     assert hv.gradient_names(family="diverging", group="wild") == ("mantis_shrimp", "black_hole")
-    assert [len(hv.gradient_names(group=g)) for g in ("everyday", "creative", "wild")] == [17, 9, 5]
+    assert [len(hv.gradient_names(group=g)) for g in ("everyday", "creative", "wild")] == [17, 10, 5]
     for name in hv.gradient_names(group="everyday"):
         light, dark = hv.gradient(name), hv.gradient(name, background="dark")
         for key, source in ((name+"_r", light.reversed()), (name+"_d", dark), (name+"_d_r", dark.reversed()),

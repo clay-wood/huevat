@@ -26,6 +26,8 @@ artifacts/
 !/tests/test_julia.py
 !/tests/test_checker.py
 !/tests/test_designer.py
+!/tests/test_budget.py
+!/tests/test_display.py
 !/tests/test_muted.py
 
 # Current maintenance commands only. Old builders/profilers are reproducible

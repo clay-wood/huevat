@@ -9,9 +9,10 @@ need ``huevat[design]``; the returned gradient samples without it.
 ``diverging`` builds two mirrored arms, ``cyclic`` covers wrapped phase, and
 ``phase_magnitude`` colors phase and magnitude (such as coherence) together.
 """
+from ._color_names import as_hex
 from .catalog import gradient
-from .gradients import ColorVisionWarning, background_rgb, from_hex
-from .space import linearize
+from .gradients import ColorVisionWarning, background_rgb
+from .space import from_hex, linearize
 
 __all__ = ["sequential", "diverging", "cyclic", "phase_magnitude", "phase_magnitude_key", "measure"]
 
@@ -19,9 +20,7 @@ __all__ = ["sequential", "diverging", "cyclic", "phase_magnitude", "phase_magnit
 def _several(colors, least):
     if not least <= len(colors) <= 16:
         raise ValueError(f"Supply {least} to 16 colors in a list")
-    for color in colors:
-        from_hex(color)
-    return [color.lower() for color in colors]
+    return [as_hex(color) for color in colors]
 
 
 def sequential(color=None, *, background="light"):
@@ -44,9 +43,9 @@ def sequential(color=None, *, background="light"):
         color = _several(color, 2)
         from ._route_design import sequential as run
         return run(color, background)
-    from_hex(color)
+    color = as_hex(color)
     from ._uniform_design import generate
-    return generate(color.lower(), background)
+    return generate(color, background)
 
 
 def diverging(low=None, high=None, *, center=None, background="light"):
@@ -73,7 +72,7 @@ def diverging(low=None, high=None, *, center=None, background="light"):
             raise ValueError("Supply both sides as lists of colors, or both as one color")
         low, high = _several(low, 1), _several(high, 1)
     else:
-        from_hex(low), from_hex(high)
+        low, high = as_hex(low), as_hex(high)
     if center not in (None, "light", "dark"):
         raise ValueError("center must be light or dark")
     background = background_rgb(background)
@@ -83,7 +82,7 @@ def diverging(low=None, high=None, *, center=None, background="light"):
         from ._route_design import diverging as run
         return run(low, high, center, background)
     from ._paths_design import diverging as run
-    return run(low.lower(), high.lower(), center, background)
+    return run(low, high, center, background)
 
 
 def cyclic(color=None, *, cycles=1, background="light"):
@@ -95,12 +94,12 @@ def cyclic(color=None, *, cycles=1, background="light"):
     do that. ``color`` sets the hue at +pi/2; its lightness and chroma are not matched.
     """
     if color is not None:
-        from_hex(color)
+        color = as_hex(color)
     if isinstance(cycles, bool) or cycles not in (1, 2):
         raise ValueError("cycles must be 1 or 2")
     background = background_rgb(background)
     from ._paths_design import cyclic as run
-    return run(color and color.lower(), cycles, background)
+    return run(color, cycles, background)
 
 
 def phase_magnitude(phase, magnitude, *, bad="#ffffff"):
@@ -110,7 +109,7 @@ def phase_magnitude(phase, magnitude, *, bad="#ffffff"):
     proportional to the distance between them as complex numbers. Masked and
     non-finite entries take the ``bad`` color.
     """
-    bad = from_hex(bad)
+    bad = from_hex(as_hex(bad))
     from ._paths_design import phase_magnitude as run
     return run(phase, magnitude, bad)
 

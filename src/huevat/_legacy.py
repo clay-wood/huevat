@@ -40,7 +40,7 @@ def check_ordered(recipe):
     check_structure(proxy_recipe(recipe))
 
 
-@dataclass(frozen=True, repr=False)
+@dataclass(frozen=True, repr=False, eq=False)
 class HueGradient(Gradient):
     """A multi-hue or Spectral gradient."""
     def reversed(self):
