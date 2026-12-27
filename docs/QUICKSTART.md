@@ -30,9 +30,10 @@ ax.legend()
 series_fig.savefig("six-series.png", dpi=180)
 ```
 
-Clearer is the default style, with palettes for 2–12 categories. Changing the
-category count can change all the colors. Save your labels with the palette
-when you want to use the same colors in another figure.
+The palette is called Muted and covers 2–12 categories. Adding a
+category keeps the earlier colors, because each palette is the start of the same
+list. With more than about four categories, add markers or direct labels too: the
+colors are close in grayscale.
 
 ## Gradients for fields
 
@@ -51,16 +52,16 @@ fig.savefig("fields.png", dpi=180)
 ```
 
 The normalizer places zero at the neutral color, even when the range extends
-farther in one direction. The other defaults are `hv.multihue()` and
-`hv.spectral()`. Pass `background="dark"` to any palette or gradient factory
-when plotting on a dark background.
+farther in one direction. Pass `background="dark"` to any palette or gradient
+factory when plotting on a dark background.
 
-The eighteen named gradients are supported alternatives:
+There are 31 named gradients, shown in the [README](../README.md#pick-a-map):
 
 ```python
-depth = hv.gradient("bathymetry")
+copper = hv.gradient("ember")
+bright = hv.gradient("aurora")
 signed_dark_reversed = hv.gradient("balance_d_r")
-print(hv.gradient_names(domain="atmosphere"))
+print(hv.gradient_names())
 ```
 
 Use `.reversed()` to change direction and `.at(0.5)` to read an individual
@@ -69,56 +70,32 @@ RGB color. Positions run from 0 to 1.
 ## Choose separate colors from a gradient
 
 ```python
-print(hv.known_counts(signed))
-print(hv.nearby_counts(signed, 8))
 seven_colors = signed.discrete(7)
 nine_colors = signed.discrete()  # neutral is the fifth color
 ```
 
 `discrete(n=9)` samples evenly and checks the requested count. The odd default
-retains the exact neutral midpoint of diverging and Spectral gradients.
+retains the exact neutral midpoint of diverging gradients.
 Explicit even counts omit that midpoint. Not every count
 passes. With `python -m pip install "huevat[design,matplotlib]"`, you can also use
-`hv.optimized_discrete(signed, 8)` to search for better-spaced colors.
+`signed.discrete(8, optimize=True)` to search for better-spaced colors.
 Choose the data-bin boundaries separately from the color sample positions.
 
 ## Save and reuse
 
 ```python
-hv.export(palette, labels=labels).write("palette.json")
-saved = hv.load_export(open("palette.json", encoding="utf-8").read())
-restored_palette = saved.design
-restored_label_map = saved.color_map
+hv.save(palette.labeled(labels), "palette.json")
+restored_palette = hv.load("palette.json")
+restored_colors = restored_palette.color_map     # label to color
 
-hv.export(signed).write("gradient.json")
-hv.export(signed, n=7, format="csv").write("seven-colors.csv")
-hv.export(palette, format="hex").write("colors.txt")
+hv.save(signed, "gradient.json")
+hv.save(signed.discrete(7), "seven-colors.csv")
+hv.save(palette, "colors.txt")
 ```
 
-JSON saves the design, labels and any selected positions for reuse. CSV and
-hex save color lists. Use `format="css"` for a CSS gradient value.
-If you already selected `p = signed.discrete(7)`, use
-`hv.export(p, source=signed)` to save its original gradient too.
-
-## Improve an existing figure
-
-Figure doctor needs the `design` extra and your plotting library.
-
-```python
-from huevat import doctor
-
-scene = doctor.inspect(series_fig)
-closer, separation, simple = doctor.propose(scene)
-preview = doctor.preview(series_fig, separation, condition="grayscale")
-preview.savefig("preview.png")
-
-change = doctor.apply(series_fig, separation)
-change.undo()
-```
-
-Figure doctor suggests colors, markers and dashes for line and scatter plots.
-It keeps images, colorbars and uncertainty bands as they are. See the
-[Figure doctor guide](FIGURE_DOCTOR.md) for fixed colors and shared labels.
+The file ending sets the format. JSON saves the design, its labels and any
+selected positions for reuse. CSV and TXT save color lists, and CSS saves a
+gradient value.
 
 Palettes are checked with color-vision simulations. Review your figure at its
 intended size, especially when using many categories or overlapping marks.

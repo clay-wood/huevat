@@ -40,8 +40,8 @@ def check_structure(recipe):
     for color in prefs:
         from_hex(color)
     knots, segments = recipe["knots"], recipe["segments"]
-    if not isinstance(knots, (tuple, list)) or not 2 <= len(knots) <= 33:
-        raise ValueError("A recipe needs 1-32 cubic segments")
+    if not isinstance(knots, (tuple, list)) or not 2 <= len(knots) <= 65:
+        raise ValueError("A recipe needs 1-64 cubic segments")
     if not all(_finite(x) for x in knots) or knots[0] != 0 or knots[-1] != 1 or any(b-a < 1e-7 for a, b in zip(knots, knots[1:])):
         raise ValueError("Recipe knots must strictly increase from 0 to 1")
     if recipe["family"] == "diverging" and .5 not in knots:

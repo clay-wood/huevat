@@ -10,9 +10,9 @@ def main():
     output=Path('artifacts/quickstart');output.mkdir(parents=True,exist_ok=True)
     labels=['Control','A','B','C','D','E']
     palette=hv.categorical(6);gradient=hv.diverging()
-    hv.export(palette,labels=labels).write(output/'palette.json')
-    hv.export(gradient,n=7).write(output/'seven-colors.json')
-    hv.export(gradient,n=7,format='csv').write(output/'seven-colors.csv')
+    hv.save(palette.labeled(labels),output/'palette.json')
+    hv.save(gradient.discrete(7),output/'seven-colors.json')
+    hv.save(gradient.discrete(7),output/'seven-colors.csv')
     if args.backend=='plotly':
         import plotly.graph_objects as go
         from huevat.adapters import plotly as adapter

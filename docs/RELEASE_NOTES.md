@@ -1,3 +1,48 @@
+# Huevat 0.2.0
+
+Not released yet. This version is about one thing: design a map to your
+requirements, and see the evidence. It breaks code written for 0.1.0.
+
+## New
+
+- `hv.design()` builds a map from a color, a lightness range and a background, or
+  says which requirement can't be met.
+- `hv.check()` judges any colormap, including Matplotlib's.
+- `hv.sequential(color)` and `hv.diverging(low, high)` build maps with equal steps
+  in CAM16-UCS. Without colors they return the built-in blue and blue to brick red maps.
+- Both also take lists of colors, and build an evenly stepped map that passes near them.
+- 31 named gradients in three groups: everyday, creative and wild. Creative and wild ones
+  have one version for any background.
+- `hv.cyclic()`, `hv.phase_magnitude()` and `hv.phase_magnitude_key()` color
+  wrapped phase.
+- Muted is the categorical palette, for 2 to 12 categories.
+- Plots.jl and Makie.jl support, in the `julia` folder.
+
+## Changed or removed
+
+| 0.1.0 | 0.2.0 |
+| --- | --- |
+| `sequential(color=...)`, `diverging(colors=(a, b))` | `sequential(color)`, `diverging(a, b)`; the colors they return are different |
+| Eighteen named gradients | 31 others, listed by `gradient_names()`; the ones that kept their name (such as `cobalt` and `orchid`) have new colors |
+| `optimized_discrete(g, n)` | `g.discrete(n, optimize=True)` |
+| `known_counts`, `nearby_counts` | Removed; `g.discrete(n)` raises an error if `n` fails |
+| `export(d).write(path)` | `save(d, path)`; `export(d)` now returns text |
+| `export(p, labels=labels)` | `p.labeled(labels)`, then `save` |
+| `load_export`, `load_recipe` | `load`, which returns the design |
+| `design_ids`, `design_info`, `get_design` | Removed; save a design to a file to keep it |
+| `categorical(n)` returned Clearer | It returns Muted; the Clearer and max-separation styles are removed |
+| `categorical(n, colors, ...)`, other backgrounds, more than 12 categories | Removed |
+| `multihue()`, `spectral()` | Removed; `gradient_names()` lists the built-in gradients, and `design()` builds others |
+| `huevat.doctor` | Removed |
+| `huevat.design` was a module | `hv.design` is a function |
+
+JSON files saved with 0.1.0 still load, with the same colors. That includes files of
+designs that were removed. Checking those on loading needs `huevat[design]`; without
+it, `load(path, validate=False)` reads them and marks them unchecked.
+
+The package no longer carries its audit reports, so its data shrinks from 14.5 MB
+to 0.8 MB. The reports stay in the repository history, under `src/huevat/data` in 0.1.0.
+
 # Huevat 0.1.0
 
 - Clearer categorical palettes for 2–12 categories.

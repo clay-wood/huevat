@@ -1,47 +1,180 @@
-# Huevat
+# huevat
 
-Scientific color palettes and gradients for **Matplotlib, Plotly and UltraPlot**.
-Choose colors for categories, continuous fields, or values above and below a center.
+**Colormaps with even steps, for scientific figures.** Works with Matplotlib, Plotly
+and UltraPlot in Python, and with Makie.jl and Plots.jl in Julia.
 
-![Clearer categorical palettes and the four default gradients on light and dark backgrounds](https://raw.githubusercontent.com/clay-wood/huevat/main/docs/images/palettes.png)
+A colormap turns numbers into colors. In a good one, equal changes in your data look
+like equal changes in color. Many popular maps don't do this: they show bands that
+aren't in the data and hide details that are.
 
-Clearer is the default categorical palette. Use `background="dark"` for dark figures.
+![The same ripples drawn in jet and in huevat's aurora, above the size of each map's color steps](https://raw.githubusercontent.com/clay-wood/huevat/main/docs/images/why.png)
 
-[Quick start](https://github.com/clay-wood/huevat/blob/main/docs/QUICKSTART.md) · [Plotting examples](https://github.com/clay-wood/huevat/blob/main/examples/README.md) ·
-[Figure doctor](https://github.com/clay-wood/huevat/blob/main/docs/FIGURE_DOCTOR.md) · [API guide](https://github.com/clay-wood/huevat/blob/main/docs/API.md) ·
-[Release notes](https://github.com/clay-wood/huevat/blob/main/docs/RELEASE_NOTES.md)
+Both pictures show the same data: a ramp with ripples that are equally strong from
+left to right. The lower curves show how fast the color changes along each map. huevat
+builds every map so that this curve is flat.
 
-## Recent updates
+You can:
 
-- **18 named gradients**, including six new choices: **Cobalt, Copper, Dusk,
-  Orchid, Tundra and Verdant**, each with light and dark versions.
-- **Revised Aerosol, Bathymetry and Thermal** to distinguish the reported
-  lookalike routes. Earlier versions remain available through their saved
-  recipes and immutable design IDs.
-- **Nine colors by default** with `gradient.discrete()`. Diverging and Spectral
-  gradients include the exact neutral as the fifth color. Explicit even counts
-  are supported and omit the midpoint.
-- **Named suffixes:** `_r` reverses, `_d` selects dark, and `_d_r` or `_r_d`
-  combines both.
-
-All eighteen named gradients are supported. Numerical screening results and
-usage guidance are available in the methods documentation.
-See the [release notes](https://github.com/clay-wood/huevat/blob/main/docs/RELEASE_NOTES.md)
-and [installation and release guide](https://github.com/clay-wood/huevat/blob/main/docs/RELEASE.md).
+- [pick one of 31 ready-made maps](#pick-a-map), or a palette for lines and categories;
+- [make your own](#make-your-own-map) from one color, several colors, or a list of requirements;
+- [check any other colormap](#check-any-colormap) and see where it goes wrong.
 
 ## Install
 
-Install Huevat from PyPI with your plotting library:
+**Python** (3.10 or newer):
 
 ```sh
 python -m pip install "huevat[matplotlib]"
-python -m pip install "huevat[plotly]"
-python -m pip install "huevat[ultraplot]"
 ```
 
-Requires Python 3.10+. For colors alone, use `python -m pip install huevat`.
+Use `huevat[plotly]` or `huevat[ultraplot]` for those libraries. To make or check maps,
+add `design`, as in `"huevat[design,matplotlib]"`.
 
-## Make a plot
+**Julia:**
+
+```julia
+using Pkg
+Pkg.add(url="https://github.com/clay-wood/huevat", subdir="julia")
+```
+
+The Julia package has all the ready-made maps and doesn't need Python.
+
+## Your first plot
+
+**Matplotlib.** Register the maps once, then use them by name like any other colormap:
+
+```python
+import numpy as np
+import matplotlib.pyplot as plt
+from huevat.adapters import matplotlib as hmpl
+
+hmpl.register_named()
+
+x, y = np.meshgrid(np.linspace(-3, 3, 300), np.linspace(-2, 2, 200))
+height = np.exp(-x**2 - y**2) + 0.5 * np.exp(-(x - 1.5)**2 - (y - 0.5)**2)
+
+plt.figure(figsize=(6, 3.5), layout="constrained")
+plt.pcolormesh(x, y, height, cmap="huevat.aurora")
+plt.colorbar(label="Height (m)")
+plt.show()
+```
+
+![A smooth surface drawn with the aurora map](https://raw.githubusercontent.com/clay-wood/huevat/main/docs/images/example-first.png)
+
+**Makie.jl:**
+
+```julia
+using CairoMakie, Huevat
+
+x = range(-3, 3; length=300)
+y = range(-2, 2; length=200)
+height = [exp(-a^2 - b^2) + 0.5exp(-(a - 1.5)^2 - (b - 0.5)^2) for a in x, b in y]
+
+fig, ax, plt = heatmap(x, y, height; colormap=huevat(:aurora))
+Colorbar(fig[1, 2], plt; label="Height (m)")
+fig
+```
+
+**Plots.jl** needs `cgrad` around the map, and takes the array with y first:
+
+```julia
+using Plots, Huevat
+
+x = range(-3, 3; length=300)
+y = range(-2, 2; length=200)
+height = [exp(-a^2 - b^2) + 0.5exp(-(a - 1.5)^2 - (b - 0.5)^2) for b in y, a in x]
+
+heatmap(x, y, height; color=cgrad(huevat(:aurora)), colorbar_title="Height (m)")
+```
+
+## Pick a map
+
+Start from what your numbers mean:
+
+| Your data | Kind of map | Examples |
+| --- | --- | --- |
+| Runs from low to high: height, density, speed | Sequential | `cobalt`, `ember`, `aurora`, `kiln` |
+| Lies on both sides of a special value: anomaly, difference, velocity | Diverging | `balance_red`, `balance_deep`, `sunrise` |
+| Wraps around: phase, angle, time of day | Cyclic | `hv.cyclic()`, or `:phase` in Julia |
+| Is a set of names: groups, instruments, sites | Categorical | `hv.categorical(5)`, or `:categorical` in Julia |
+
+### Everyday maps
+
+These have quiet colors and suit most papers and talks. The first ten are sequential
+and the last seven are diverging.
+
+![The seventeen everyday maps, with versions for light and dark backgrounds](https://raw.githubusercontent.com/clay-wood/huevat/main/docs/images/maps-everyday.png)
+
+### Creative maps
+
+These pass through several colors, so nearby values are easier to tell apart.
+
+![The nine creative maps, each beside a sample field](https://raw.githubusercontent.com/clay-wood/huevat/main/docs/images/maps-creative.png)
+
+### Wild maps
+
+These have as many colors as we could fit while keeping the steps even. They show fine
+detail well, but readers will need the colorbar.
+
+![The five wild maps, each beside a sample field](https://raw.githubusercontent.com/clay-wood/huevat/main/docs/images/maps-wild.png)
+
+### Names
+
+| You want | Python | Julia |
+| --- | --- | --- |
+| The map | `"huevat.ember"` | `huevat(:ember)` |
+| The same map backwards | `"huevat.ember_r"` | `huevat(:ember_r)` |
+| The version for dark backgrounds | `"huevat.ember_d"` | `huevat(:ember_d)` |
+| All the names | `hv.gradient_names()` | `Huevat.available()` |
+
+Only everyday maps have a `_d` version. On a light background, a sequential everyday map
+goes from pale to dark; its `_d` version goes from dark to pale. Creative and wild maps
+have one version for any background, and the sequential ones go from dark to pale.
+
+### Color blindness
+
+About 1 in 12 men and 1 in 200 women are color-blind. We simulate three kinds of color
+blindness and repeat the checks for each.
+
+- **These pass every check:** all ten everyday sequential maps, `aurora`, `kiln`,
+  `tidepool`, `foxglove`, `oil_slick`, `supernova` and `hv.cyclic()`.
+- **These are the safest diverging maps.** `regalia` passes for red-green color blindness,
+  the common kind, and misses only for the rare blue-yellow kind. `balance_deep`,
+  `sunrise`, `hummingbird` and `bonfire` keep two clearly different sides, although one
+  side can look darker than the other.
+- **Avoid these when color-blind readers matter:** `nebula`, `jawbreaker` and the other
+  diverging maps. Some values become hard to tell apart.
+
+`hv.gradient("balance").report["color_vision_warnings"]` lists what a map misses.
+
+## Examples in Python
+
+### Values above and below zero
+
+`normalizer` puts zero on the neutral gray, even if your data reach further on one side.
+
+```python
+import numpy as np
+import matplotlib.pyplot as plt
+from huevat.adapters import matplotlib as hmpl
+
+hmpl.register_named()
+
+x, y = np.meshgrid(np.linspace(-3, 3, 300), np.linspace(-2, 2, 200))
+anomaly = 8 * np.exp(-(x - 1)**2 - y**2) - 3 * np.exp(-(x + 1.2)**2 - y**2)
+
+plt.figure(figsize=(6, 3.5), layout="constrained")
+plt.pcolormesh(x, y, anomaly, cmap="huevat.balance_deep", norm=hmpl.normalizer(-3, 8, center=0))
+plt.colorbar(label="Temperature anomaly (K)")
+plt.show()
+```
+
+![A field with a warm and a cold patch, with zero in neutral gray](https://raw.githubusercontent.com/clay-wood/huevat/main/docs/images/example-signed.png)
+
+### A few separate colors
+
+`discrete(n)` picks `n` colors and checks that neighbors can be told apart. You choose
+where the bins begin and end.
 
 ```python
 import numpy as np
@@ -49,120 +182,228 @@ import matplotlib.pyplot as plt
 import huevat as hv
 from huevat.adapters import matplotlib as hmpl
 
-xx, yy = np.meshgrid(np.linspace(-3, 3, 160), np.linspace(-2, 2, 100))
-field = (8 * np.exp(-((xx - .7)**2 + (yy - .1)**2))
-         - 2 * np.exp(-((xx + 1.1)**2 + (yy + .2)**2) / .4))
-gradient = hv.diverging()
-nine_colors = gradient.discrete()  # default: 9, including the neutral midpoint
-boundaries = [-2, -1.5, -1, -.5, -.1, .1, 1, 2, 4, 8]
-palette = hv.categorical(5)
+x, y = np.meshgrid(np.linspace(-3, 3, 300), np.linspace(-2, 2, 200))
+rain = 60 * np.exp(-(x - 0.5)**2 / 2 - y**2)
 
-fig, axes = plt.subplots(1, 3, figsize=(12, 3.5), layout="constrained")
-continuous = axes[0].imshow(field, cmap=hmpl.colormap(gradient), origin="lower",
-                            norm=hmpl.normalizer(-2, 8, center=0))
-discrete = axes[1].imshow(field, cmap=hmpl.colormap(nine_colors), origin="lower",
-                          norm=hmpl.boundary_normalizer(nine_colors, boundaries))
-axes[0].set_title("Continuous · zero at neutral")
-axes[1].set_title("9 colors · neutral bin around zero")
-fig.colorbar(continuous, ax=axes[0], orientation="horizontal")
-fig.colorbar(discrete, ax=axes[1], orientation="horizontal")
+six = hv.gradient("kiln_r").discrete(6)
+edges = [0, 2, 5, 10, 20, 40, 60]
 
-axes[2].set_prop_cycle(hmpl.cycle(palette, markers=["o", "s", "^", "D", "v"],
-                                 linestyles=["-", "--", ":", "-.", "-"]))
-x = np.linspace(0, 1, 25)
-for i, label in enumerate(["Blue", "Teal", "Ochre", "Coral", "Purple"]):
-    axes[2].plot(x, .12 * i + .08 * np.sin(2 * np.pi * x + i / 2),
-                 label=label, markevery=4)
-axes[2].set_title("Clearer · specified markers and dashes")
-axes[2].legend(fontsize=8, loc="upper right")
+plt.figure(figsize=(6, 3.5), layout="constrained")
+plt.pcolormesh(x, y, rain, cmap=hmpl.colormap(six), norm=hmpl.boundary_normalizer(six, edges))
+plt.colorbar(label="Rain (mm)", ticks=edges)
 plt.show()
 ```
 
-For a field, pass `hmpl.colormap(hv.sequential())` to `imshow` or `pcolormesh`.
-Use `hv.diverging()` with `hmpl.normalizer(vmin, vmax, center=0)` for signed data.
-The discrete example uses nine colors, with zero inside the neutral bin
-from −0.1 to +0.1. Choose bin boundaries to suit your data.
+![A rain field in six colors with uneven bins](https://raw.githubusercontent.com/clay-wood/huevat/main/docs/images/example-bins.png)
 
-![Continuous signed field, nine-bin diverging field with a neutral center, and categorical lines](https://raw.githubusercontent.com/clay-wood/huevat/main/research/adapters-v1/matplotlib-light.png)
-
-[See complete examples for all three plotting libraries.](https://github.com/clay-wood/huevat/blob/main/examples/README.md)
-
-## More gradients
-
-Eighteen additional gradients cover general plots, seismic data, terrain, depth,
-and atmospheric fields, with supported light and dark variants.
-
-![The eighteen named gradients on light and dark backgrounds](https://raw.githubusercontent.com/clay-wood/huevat/main/docs/images/gradients.png)
+### Lines and categories
 
 ```python
-gradient = hv.gradient("bathymetry")
-new_gradient = hv.gradient("verdant")
-reversed_gradient = hv.gradient("thermal_r")
-dark_gradient = hv.gradient("thermal_d")
-dark_reversed_gradient = hv.gradient("thermal_d_r")
-print(hv.gradient_names())
+import numpy as np
+import matplotlib.pyplot as plt
+import huevat as hv
+
+sites = ["North", "East", "South", "West"]
+colors = hv.categorical(len(sites)).colors
+
+t = np.linspace(0, 10, 200)
+plt.figure(figsize=(6, 3.5), layout="constrained")
+for i, (site, color) in enumerate(zip(sites, colors)):
+    plt.plot(t, np.sin(t - i / 2) + 1.2 * i, color=color, linewidth=2, label=site)
+plt.xlabel("Time (s)")
+plt.ylim(-1.4, 5.6)
+plt.legend(ncols=4)
+plt.show()
 ```
 
-The revised routes are:
+![Four lines in the categorical palette](https://raw.githubusercontent.com/clay-wood/huevat/main/docs/images/example-lines.png)
 
-| Gradient | Current route | Previously similar to |
-| --- | --- | --- |
-| Aerosol | Deep red → magenta → pale violet | Rosewood |
-| Bathymetry | Pale cyan → turquoise → deep ocean, darkening with depth | Mineral |
-| Thermal | Violet → neutral → green | Balance |
+There are up to 12 colors, for light and dark backgrounds. Adding a category never
+changes the earlier ones. With more than four, also use markers, dashes or labels.
 
-Append `_r` to reverse a named gradient or `_d` to select its dark version;
-combine them as `_d_r` or `_r_d`. `gradient.reversed()` also changes direction.
-`_d` is equivalent to `background="dark"`; combining it with an explicit
-`background="light"` is an error.
+![Categorical palettes of 4, 8 and 12 colors on light and dark backgrounds](https://raw.githubusercontent.com/clay-wood/huevat/main/docs/images/palettes.png)
 
-For separate colors, `gradient.discrete()` selects nine bins. Diverging scales
-include their neutral midpoint; explicit even counts remain available.
+### Phase and other angles
+
+A cyclic map starts and ends on the same color, so there is no false edge where the angle
+wraps. This needs `huevat[design]`.
 
 ```python
-signed = hv.diverging()
-nine_colors = signed.discrete()  # neutral is nine_colors.colors[4]
-assert nine_colors.colors[4] == hv.to_hex(signed.at(0.5))
+import numpy as np
+import matplotlib.pyplot as plt
+import huevat as hv
+from huevat.adapters import matplotlib as hmpl
+
+x, y = np.meshgrid(np.linspace(-3, 3, 300), np.linspace(-2, 2, 200))
+phase = 12 * np.exp(-(x**2 + y**2) / 3)         # radians, more than one turn
+
+plt.figure(figsize=(6, 3.5), layout="constrained")
+plt.pcolormesh(x, y, phase, cmap=hmpl.colormap(hv.cyclic()), norm=hmpl.phase_normalizer())
+plt.colorbar(label="Phase (rad)")
+plt.show()
 ```
 
-Check `hv.known_counts(gradient)` for tested counts.
-`hv.optimized_discrete(gradient, n)` searches for better-spaced colors and
-requires the `design` extra.
+![Rings of wrapped phase without a visible seam](https://raw.githubusercontent.com/clay-wood/huevat/main/docs/images/example-phase.png)
 
-![Nine-bin diverging gradients with a visible neutral midpoint](https://raw.githubusercontent.com/clay-wood/huevat/main/docs/images/gradient-bins.png)
+See [more Python examples](https://github.com/clay-wood/huevat/blob/main/examples/README.md)
+for Plotly, UltraPlot and dark figures.
 
-## Figure doctor
+## Examples in Julia
 
-Coordinate colors, markers and dashes in an existing figure. Repeated labels
-keep the same style across panels.
+### Values above and below zero
 
-| Before | After |
-| --- | --- |
-| ![Original figure with similar colors](https://raw.githubusercontent.com/clay-wood/huevat/main/research/doctor-v1/matplotlib-light-before.png) | ![Figure doctor proposal with distinct colors, markers and dashes](https://raw.githubusercontent.com/clay-wood/huevat/main/research/doctor-v1/matplotlib-light-separation.png) |
+Give the color limits the same size on both sides, so that zero falls on the neutral gray.
 
-Install with `python -m pip install "huevat[design,matplotlib]"`, or replace
-`matplotlib` with `plotly` or `ultraplot`.
+```julia
+using CairoMakie, Huevat
+
+x = range(-3, 3; length=300)
+y = range(-2, 2; length=200)
+anomaly = [8exp(-(a - 1)^2 - b^2) - 3exp(-(a + 1.2)^2 - b^2) for a in x, b in y]
+
+fig, ax, plt = heatmap(x, y, anomaly; colormap=huevat(:balance_deep), colorrange=(-8, 8))
+Colorbar(fig[1, 2], plt; label="Temperature anomaly (K)")
+fig
+```
+
+![The warm and cold patches drawn with Makie](https://raw.githubusercontent.com/clay-wood/huevat/main/docs/images/example-makie.png)
+
+```julia
+using Plots, Huevat
+
+x = range(-3, 3; length=300)
+y = range(-2, 2; length=200)
+anomaly = [8exp(-(a - 1)^2 - b^2) - 3exp(-(a + 1.2)^2 - b^2) for b in y, a in x]
+
+heatmap(x, y, anomaly; color=cgrad(huevat(:balance_deep)), clims=(-8, 8),
+        colorbar_title="Temperature anomaly (K)", size=(700, 400))
+```
+
+![The warm and cold patches drawn with Plots.jl](https://raw.githubusercontent.com/clay-wood/huevat/main/docs/images/example-plots.png)
+
+### Lines and categories
+
+```julia
+using CairoMakie, Huevat
+
+t = range(0, 10; length=200)
+colors = huevat(:categorical).colors
+
+fig = Figure()
+ax = Axis(fig[1, 1]; xlabel="Time (s)")
+for (i, site) in enumerate(["North", "East", "South", "West"])
+    lines!(ax, t, sin.(t .- i / 2) .+ 1.2i; color=colors[i], label=site)
+end
+axislegend(ax)
+fig
+```
+
+```julia
+using Plots, Huevat
+
+t = range(0, 10; length=200)
+lines = [sin(s - i / 2) + 1.2i for s in t, i in 1:4]
+plot(t, lines; palette=huevat(:categorical).colors, label=["North" "East" "South" "West"], xlabel="Time (s)")
+```
+
+See the [Julia guide](https://github.com/clay-wood/huevat/blob/main/docs/JULIA.md) for
+separate colors, phase, and maps you made yourself in Python.
+
+## Make your own map
+
+This part is in Python and needs `huevat[design]`. A map you make can be used in
+[Julia](https://github.com/clay-wood/huevat/blob/main/docs/JULIA.md) too.
+
+**From one color**, for values that run from low to high:
 
 ```python
-from huevat import doctor
+import huevat as hv
 
-scene = doctor.inspect(fig)
-closer, separation, simple = doctor.propose(scene)
-preview = doctor.preview(fig, separation)
-change = doctor.apply(fig, separation)
-change.undo()
+rust = hv.sequential("#8c2d04")
 ```
 
-[Figure doctor guide](https://github.com/clay-wood/huevat/blob/main/docs/FIGURE_DOCTOR.md) explains previews, fixed colors and
-keeping styles across figures. Review the result at the size you intend to use.
-
-## Save colors
+**From two colors**, one for each side of a neutral gray:
 
 ```python
-hv.export(palette).write("palette.json")
-restored = hv.load_export(open("palette.json", encoding="utf-8").read()).design
-hv.export(hv.diverging(), n=7, format="csv").write("colors.csv")
+green_purple = hv.diverging("#1b7837", "#762a83")
 ```
 
-JSON saves a design for reuse. CSV and hex give you color lists; CSS is also
-available. See the [quick start](https://github.com/clay-wood/huevat/blob/main/docs/QUICKSTART.md) for labels and more examples.
+**From a list of colors.** huevat finds an evenly stepped path that passes as close to them
+as it can. Include a dark and a light color. This is how the creative and wild maps were made.
+
+```python
+reef = hv.sequential(["#2b0a3d", "#1d4e89", "#00b2ca", "#7dcfb6", "#fbf5c9"])
+for color in reef.report["colors"]:
+    print(color["color"], round(color["distance"], 1))      # 0 is exact; 1 is hard to notice
+```
+
+**From requirements.** Say what you need, and huevat builds the map or tells you which
+requirement can't be met:
+
+```python
+d = hv.design("sequential", "#0072b2", lightness=(20, 90), background="light")
+print(d)                 # what you asked for, what you got, and the results of the checks
+```
+
+Use the result like any other map:
+
+```python
+from huevat.adapters import matplotlib as hmpl
+import huevat as hv
+
+cmap = hmpl.colormap(hv.sequential("#8c2d04"))
+hv.save(hv.sequential("#8c2d04"), "rust.json")          # hv.load("rust.json") reads it back
+```
+
+## Check any colormap
+
+```python
+import huevat as hv
+
+report = hv.check("jet")
+print(report)
+fig = report.plot()
+```
+
+![The report on jet: uneven steps and lightness that goes up and down](https://raw.githubusercontent.com/clay-wood/huevat/main/docs/images/example-check.png)
+
+`check` takes a Matplotlib colormap or its name, a huevat map, or a list of colors. It tests
+normal vision, simulated color blindness and grayscale.
+
+## How it works
+
+1. **Measure color the way eyes do.** huevat uses CAM16-UCS, a color space fitted to
+   experiments on how different two colors look. Equal distances in it are meant to look like
+   equal differences.
+2. **Move through it at constant speed.** Each map is a path in that space. Lightness changes
+   at a steady rate and so does everything else, so every step has the same size. The path is
+   free to bend, and that is how it reaches different colors.
+3. **Stay on the screen.** The path may use only colors that a normal (sRGB) display can show.
+4. **Check the result.** The finished map is measured again after rounding to 8-bit colors: even
+   steps, clear order, visible small details, a neutral center, and matching sides.
+   A map that fails for normal vision is never returned. One that fails only for simulated color
+   blindness comes with a warning.
+
+**What this doesn't promise.** "Even" means even in CAM16-UCS, in ordinary viewing conditions.
+Other formulas for color difference disagree with it somewhat. No study with human viewers has
+been done on these maps, so look at your figure at its final size.
+
+The details, numbers and sources are in the methods notes:
+[one color](https://github.com/clay-wood/huevat/blob/main/docs/METHODS_UNIFORM.md) ·
+[several colors](https://github.com/clay-wood/huevat/blob/main/docs/METHODS_ROUTE.md) ·
+[diverging](https://github.com/clay-wood/huevat/blob/main/docs/METHODS_DIVERGING.md) ·
+[phase](https://github.com/clay-wood/huevat/blob/main/docs/METHODS_PHASE.md) ·
+[requirements](https://github.com/clay-wood/huevat/blob/main/docs/METHODS_DESIGN.md) ·
+[checks](https://github.com/clay-wood/huevat/blob/main/docs/METHODS_CHECK.md) ·
+[categories](https://github.com/clay-wood/huevat/blob/main/docs/METHODS_MUTED.md)
+
+## More
+
+[Quick start](https://github.com/clay-wood/huevat/blob/main/docs/QUICKSTART.md) ·
+[Python examples](https://github.com/clay-wood/huevat/blob/main/examples/README.md) ·
+[Julia guide](https://github.com/clay-wood/huevat/blob/main/docs/JULIA.md) ·
+[All functions](https://github.com/clay-wood/huevat/blob/main/docs/API.md) ·
+[Release notes](https://github.com/clay-wood/huevat/blob/main/docs/RELEASE_NOTES.md)
+
+Version 0.2.0 renames or removes parts of 0.1.0. Read the
+[release notes](https://github.com/clay-wood/huevat/blob/main/docs/RELEASE_NOTES.md) before you upgrade.

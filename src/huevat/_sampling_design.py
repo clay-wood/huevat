@@ -10,8 +10,7 @@ except ImportError:
 from ._data import load_data
 from ._discrete import screen_discrete
 from .evaluation import condition_colors,_lab
-from .gradients import QualityReport,SearchExhaustedError,fingerprint
-from .sampling import SampledPalette
+from .gradients import DivergingMap,QualityError,QualityReport,SampledPalette,SearchExhaustedError,_finite,fingerprint
 from .space import contrast,to_hex
 
 
@@ -41,10 +40,18 @@ def screen(gradient,positions,context):
                   sampling='explicit endpoint-inclusive positions; mirrored diverging arms; not data-bin boundaries')
     report['screen_pass']=all(c['passed'] for c in report['checks'])
     report['outcome']='passed' if report['screen_pass'] else 'selection-failed'
-    return report
+    return gradient._judge(report)
 
 
 def optimize(gradient,n,context,grid,max_seconds):
+    if isinstance(grid,bool) or not isinstance(grid,int) or not 33<=grid<=1025 or grid%2!=1:
+        raise ValueError('grid must be an odd integer in [33, 1025]')
+    if _finite(max_seconds,'max_seconds')<=0:raise ValueError('max_seconds must be positive')
+    if n>grid:raise ValueError('grid must contain at least n candidates')
+    if gradient.family not in ('sequential','diverging','multihue','spectral'):
+        raise ValueError('Optimized selection supports sequential and diverging gradients')
+    if not gradient.report.screen_pass:
+        raise QualityError('Optimize a screened gradient; revalidate imported recipes first',gradient.report.to_dict())
     started=time.perf_counter();deadline=started+max_seconds
     profile=load_data('profiles-v1.json');thresholds=profile['contexts'][context]
     diverging=gradient.family in ('diverging','spectral')
@@ -68,7 +75,8 @@ def optimize(gradient,n,context,grid,max_seconds):
                     key=f'{space}_distance_{kind}_min' if context=='data-marks' else f'discrete_{space}_{kind}_min'
                     d=np.linalg.norm(coords[:,None,:]-coords[None,:,:],axis=2)/thresholds[key]
                     score=np.minimum(score,d)
-                if diverging:
+                # Constant-speed diverging maps may miss color-vision checks, with a warning.
+                if diverging and (condition=='normal' or not isinstance(gradient,DivergingMap)):
                     a,b=lab,lab[::-1]
                     da,db=np.linalg.norm(a-lab[center],axis=1),np.linalg.norm(b-lab[center],axis=1)
                     ratio=abs(da-db)/np.maximum(np.maximum(da,db),1e-12)
@@ -159,5 +167,4 @@ def optimize(gradient,n,context,grid,max_seconds):
     if not report['screen_pass']:
         raise SearchExhaustedError('Grid candidate failed final independent discrete audit',
             {**report,'outcome':'search-exhausted','infeasibility_proven':False,'deadline_reached':expired})
-    source=gradient.to_recipe();source['evidence']={}
-    return SampledPalette(tuple(report['hex']),QualityReport(report),best,source)
+    return SampledPalette(tuple(report['hex']),QualityReport(report),best,gradient.to_recipe())

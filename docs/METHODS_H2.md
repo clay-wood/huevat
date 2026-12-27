@@ -1,5 +1,9 @@
 # H2 ordered construction and validation
 
+> **Version 0.2.0:** the generators below were replaced by the constant-speed ones in
+> [sequential](METHODS_UNIFORM.md) and [diverging](METHODS_DIVERGING.md) maps.
+> This page describes 0.1.0 and is kept as a record.
+
 Implemented October 22, 2026. H2 adds single-hue sequential and two-arm
 diverging construction. The H1 reference corpus, evaluator, methods artifacts
 and **h1-screening-v1 thresholds remain unchanged**. The four prepared paths

@@ -15,8 +15,18 @@ artifacts/
 /tests/*
 !/tests/test_core.py
 !/tests/test_space.py
-!/tests/test_release.py
-!/tests/test_doctor.py
+!/tests/test_gradients.py
+!/tests/test_saving.py
+!/tests/saved-0.1.0.json
+!/tests/test_uniform.py
+!/tests/test_phase.py
+!/tests/test_diverging.py
+!/tests/test_route.py
+!/tests/test_wrapped.py
+!/tests/test_julia.py
+!/tests/test_checker.py
+!/tests/test_designer.py
+!/tests/test_muted.py
 
 # Current maintenance commands only. Old builders/profilers are reproducible
 # from the pre-cleanup snapshot and remain available as ignored local files.
@@ -26,15 +36,19 @@ artifacts/
 !/tools/check_index.py
 !/tools/check_provenance.py
 !/tools/verify.py
-!/tools/build_adapters.py
-!/tools/build_collection.py
-!/tools/collection_fields.py
-!/tools/build_doctor.py
-!/tools/build_release.py
+!/tools/build_maps.py
+!/tools/build_julia.py
+!/tools/run_examples.py
 
-# Keep the current product galleries; bulky historical trials are local artifacts.
-/research/*
-!/research/adapters-v1/
-!/research/collection-v1/
-!/research/doctor-v1/
-!/research/release-v1/
+# Galleries and audit reports of 0.1.0. Nothing uses them now; most are in Git history.
+/research/
+
+# Pictures of 0.1.0 and early 0.2.0 that no page shows any more.
+/docs/images/gradients.png
+/docs/images/gradient-bins.png
+/docs/images/matplotlib-light.png
+/docs/images/matplotlib-dark.png
+/docs/images/ultraplot-light.png
+
+# Julia resolves its own dependency versions.
+/julia/Manifest.toml

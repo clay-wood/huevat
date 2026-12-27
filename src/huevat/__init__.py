@@ -1,8 +1,8 @@
-"""Huevat's dependency-free numerical foundation and published reference data.
+"""Design a colormap to your requirements, and see the evidence.
 
-All construction families and immutable sampling are available.
-v0.1 includes the default designs and the supported named gradient collection.
-Importing this package never loads a renderer or runs optimization.
+``design`` builds a map, or says which requirement can't be met. ``check`` judges
+any colormap. Both need ``huevat[design]``. The stored gradients and palettes
+need no other packages, and importing huevat never loads any.
 """
 
 from .space import (
@@ -21,39 +21,34 @@ from .space import (
 )
 from .vision import simulate
 from .references import reference, references, load_profile
-from .gradients import (Gradient, Palette, QualityReport, QualityError,
-                        SearchExhaustedError, ConstraintConflictError,
-                        sequential, diverging)
-from .families import multihue, spectral
+from .gradients import (Gradient, Palette, SampledPalette, QualityReport, QualityError,
+                        SearchExhaustedError, ConstraintConflictError, ColorVisionWarning)
+from .uniform import sequential, diverging, cyclic, phase_magnitude, phase_magnitude_key
 from .categorical import categorical
-from .sampling import SampledPalette, optimized_discrete, known_counts, summarize
-from .catalog import gradient, gradient_names, gradient_info, load_recipe
-from .library import design_ids, design_info, get_design, nearby_counts
-from .exports import Export, LoadedExport, export, load_export
-from ._prepared import prepared as _prepared, loader as _loader
-
-# Fast immutable runtime views; the original construction/audit modules remain
-# independently reproducible and unchanged.
-categorical = _prepared(categorical)
-sequential = _prepared(sequential)
-diverging = _prepared(diverging)
-multihue = _prepared(multihue)
-spectral = _prepared(spectral)
-gradient = _prepared(gradient)
-load_recipe = _loader(load_recipe)
-
+from .sampling import summarize
+from .catalog import gradient, gradient_names, gradient_info
+from .saving import export, save, load
 from ._version import __version__
 
+
+def design(kind, *colors, lightness=None, background="light", center=None, cycles=1, color_tolerance=2.):
+    from .designer import design as run
+    return run(kind, *colors, lightness=lightness, background=background, center=center, cycles=cycles,
+               color_tolerance=color_tolerance)
+
+
+def check(cmap, *, kind=None):
+    from .checker import check as run
+    return run(cmap, kind=kind)
+
+
 __all__ = [
+    "design", "check", "sequential", "diverging", "cyclic", "phase_magnitude", "phase_magnitude_key",
+    "categorical", "gradient", "gradient_names", "gradient_info",
+    "save", "load", "export", "summarize",
+    "Gradient", "Palette", "SampledPalette", "QualityReport", "QualityError", "SearchExhaustedError",
+    "ConstraintConflictError", "ColorVisionWarning",
     "contrast", "distance", "encode", "from_hex", "gamut_map", "in_gamut",
     "linearize", "oklab_to_oklch", "oklab_to_srgb", "oklch_to_oklab",
-    "srgb_to_oklab", "to_hex", "simulate",
-    "reference", "references", "load_profile",
-    "Gradient", "Palette", "QualityReport", "QualityError", "SearchExhaustedError",
-    "ConstraintConflictError", "sequential", "diverging", "categorical", "multihue",
-    "spectral", "load_recipe",
-    "SampledPalette", "optimized_discrete", "known_counts", "summarize",
-    "gradient", "gradient_names", "gradient_info",
-    "design_ids", "design_info", "get_design", "nearby_counts",
-    "Export", "LoadedExport", "export", "load_export",
+    "srgb_to_oklab", "to_hex", "simulate", "reference", "references", "load_profile",
 ]

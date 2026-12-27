@@ -6,7 +6,7 @@ on:
       version:
         description: Version in src/huevat/_version.py
         required: true
-        default: '0.1.0'
+        default: '0.2.0'
         type: string
 
 permissions:
@@ -34,11 +34,8 @@ jobs:
         run: echo "SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)" >> "$GITHUB_ENV"
       - run: uv run --locked --all-extras pytest
       - run: uv run --locked --all-extras python tools/check_provenance.py
-      - run: uv run --locked --all-extras python tools/verify.py --research
-      - run: uv run --locked --all-extras python tools/build_adapters.py --check
-      - run: uv run --locked --all-extras python tools/build_collection.py --check
-      - run: uv run --locked --all-extras python tools/build_doctor.py --check
-      - run: uv run --locked --all-extras python tools/build_release.py --check
+      - run: uv run --locked --all-extras python tools/verify.py
+      - run: uv run --locked --all-extras python tools/build_julia.py --check
       - run: uv build
       - run: uv run --locked twine check --strict dist/*
       - run: uv run --locked python tools/check_install.py --test-sdist

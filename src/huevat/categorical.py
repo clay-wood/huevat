@@ -1,106 +1,83 @@
-"""Lightweight Clearer categorical lookup and versioned recipe dispatch."""
-from functools import lru_cache
-import json
+"""The Muted categorical palette, and the recipe format of categorical palettes."""
+from dataclasses import dataclass
 
-from ._data import load_data
-from .families import (CategoricalPalette, categorical as _legacy_categorical,
-                       load_recipe as _legacy_load_recipe, check_recipe as _legacy_check, _count)
-from .gradients import (QualityReport, QualityError, background_rgb, fingerprint,
-                        _request_options, _finite)
-from .space import from_hex, to_hex
+from ._data import stored_report
+from .gradients import Palette, QualityReport, background_rgb, fingerprint
+from .space import from_hex
 
-VERSION = "h3-categorical-v2"
-CLEARER_ANCHORS = ("#4379a3", "#348b83", "#ae883b", "#bd6c60", "#9274a3", "#5599b4",
-                   "#9b586d", "#7e8750", "#bd803f", "#6c7b91", "#638759", "#b7758f")
-
-
-@lru_cache(maxsize=1)
-def _data():
-    return load_data("categorical-v2.json")
+RECIPE_VERSION = "h3-families-v1"
+MUTED_VERSION = "muted-v1"
+# One ordered list per background: n categories use the first n colors, so a
+# series keeps its color when more are added.
+MUTED = {
+    "light": ("#034f86", "#913420", "#348876", "#b48419", "#846a94", "#199fcc",
+              "#884264", "#798751", "#513159", "#466043", "#26413f", "#826703"),
+    "dark": ("#4a86c7", "#d56d55", "#61c6ab", "#f5bc45", "#baa2d7", "#9de0ff",
+              "#c87ba3", "#b0c581", "#856795", "#819a80", "#327f6f", "#836527"),
+}
 
 
-def legacy_recipe(recipe):
-    """Keep the original H3 auditor frozen; identical RGB receives its gates."""
-    result = {k:v for k,v in recipe.items() if k not in ("style", "targets")}
-    result["algorithm_version"] = "h3-families-v1"
-    return result
+@dataclass(frozen=True, repr=False)
+class CategoricalPalette(Palette):
+    """Hex colors for one number of categories; the recipe keeps the unrounded design."""
+    def to_recipe(self):
+        recipe = self.report.to_dict()["recipe"]
+        return {"recipe": recipe, "sha256": fingerprint(recipe)}
+
+    def to_json(self):
+        from .saving import export
+        return export(self)
+
+
+def muted_recipe(background, n):
+    return {"schema_version": 1, "algorithm_version": RECIPE_VERSION, "family": "categorical",
+            "background": list(background_rgb(background)), "context": "data-marks",
+            "rgb": [list(from_hex(c)) for c in MUTED[background][:n]], "preferences": [],
+            "identifier": f"{MUTED_VERSION}-{background}-{n}"}
 
 
 def check_recipe(recipe):
-    if not isinstance(recipe, dict) or recipe.get("algorithm_version") != VERSION or recipe.get("style") != "clearer":
-        raise ValueError("Unsupported categorical version/style")
-    if recipe.get("family") != "categorical" or set(recipe) != {
-        "schema_version", "algorithm_version", "family", "background", "context", "rgb",
-        "preferences", "identifier", "style", "targets"
-    }:
-        raise ValueError("Invalid Clearer recipe fields")
-    _legacy_check(legacy_recipe(recipe))
-    targets = recipe["targets"]
-    if not isinstance(targets, (list, tuple)) or len(targets) != len(recipe["rgb"]):
-        raise ValueError("Supply one Oklab target per category")
-    for row in targets:
+    """Raise ValueError unless this is a well-formed categorical recipe."""
+    if not isinstance(recipe, dict) or recipe.get("algorithm_version") != RECIPE_VERSION:
+        raise ValueError("Unsupported categorical recipe version")
+    if recipe.get("family") != "categorical":
+        raise ValueError("Unsupported recipe family")
+    required = {"schema_version", "algorithm_version", "family", "background", "context",
+                "rgb", "preferences", "identifier"}
+    if set(recipe) != required or recipe["schema_version"] != 1 or recipe["context"] != "data-marks":
+        raise ValueError("Invalid categorical recipe fields/version/context")
+    if not isinstance(recipe["background"], (list, tuple)) or len(recipe["background"]) != 3:
+        raise ValueError("Recipe background must be an RGB triple")
+    background_rgb(recipe["background"])
+    if not isinstance(recipe["identifier"], str) or len(recipe["identifier"]) > 256:
+        raise ValueError("Invalid recipe identifier")
+    rgb = recipe["rgb"]
+    if not isinstance(rgb, (list, tuple)) or not 2 <= len(rgb) <= 64:
+        raise ValueError("Categorical RGB must be an array of 2 to 64 colors")
+    for row in rgb:
         if not isinstance(row, (list, tuple)) or len(row) != 3:
-            raise ValueError("Targets must be Oklab triples")
-        for value in row:
-            if abs(_finite(value, "Target coordinate")) > 2:
-                raise ValueError("Target coordinates must be bounded")
+            raise ValueError("Expected RGB triples")
+        background_rgb(row)
+    preferences = recipe["preferences"]
+    if not isinstance(preferences, (list, tuple)):
+        raise ValueError("Preferences must be an array")
+    if preferences and len(preferences) != len(rgb):
+        raise ValueError("Supply one preference per category")
+    for color in preferences:
+        from_hex(color)
 
 
-def categorical(n, colors=None, *, background="light", style="clearer", seed=14507, max_seconds=30., starts=3):
-    """Count-specific Clearer colors; prepared counts 2–12 need no extras.
+def categorical(n, *, background="light"):
+    """Distinct colors for 2 to 12 categories: the first n of the Muted list.
 
-    Hard numerical gates come first, then closeness to coherent color targets.
-    style='max-separation' explicitly selects the original H3 construction.
+    The list is fixed for light and for dark backgrounds, so colors stay the same
+    when categories are added.
     """
-    _count(n); background_rgb(background); _request_options("data-marks",seed,max_seconds,starts)
-    if style not in ("clearer", "max-separation"):
-        raise ValueError("style must be clearer or max-separation")
-    if colors is not None:
-        if not isinstance(colors, (list,tuple)) or len(colors) != n:
-            raise ValueError("Supply one preferred #rrggbb color per category")
-        for color in colors:
-            from_hex(color)
-        colors = tuple(c.lower() for c in colors)
-    if style == "max-separation":
-        # Preserve the original default search settings for explicit legacy use.
-        original_defaults = (seed,max_seconds,starts) == (14507,30.,3)
-        return _legacy_categorical(n,colors,background=background,seed=4403 if original_defaults else seed,
-                                   max_seconds=max_seconds,starts=4 if original_defaults else starts)
-    if colors is None and background in ("light", "dark") and n <= 12 and (seed,max_seconds,starts) == (14507,30.,3):
-        entry = _data()["designs"][f"{background}/{n}"]
-        return CategoricalPalette(tuple(entry["report"]["hex"]),QualityReport(entry["report"]))
-    from .design_categorical import generate
-    return generate(n,colors,background=background,seed=seed,max_seconds=max_seconds,starts=starts)
-
-
-def load_recipe(value, *, validate=True):
-    """Read Clearer and all earlier Huevat recipes without trusting claims."""
-    if not isinstance(validate,bool):
-        raise ValueError("validate must be boolean")
-    if isinstance(value,str):
-        try:
-            value = json.loads(value)
-        except ValueError:
-            raise ValueError("Invalid recipe JSON") from None
-    if not isinstance(value,dict) or set(value) != {"recipe","sha256","evidence"}:
-        raise ValueError("Expected a Huevat recipe envelope")
-    recipe = value["recipe"]
-    if not isinstance(recipe,dict) or recipe.get("algorithm_version") != VERSION:
-        return _legacy_load_recipe(value,validate=validate)
-    try:
-        matches = fingerprint(recipe) == value["sha256"]
-    except (TypeError,ValueError):
-        raise ValueError("Recipe must contain finite JSON data") from None
-    if not matches:
-        raise ValueError("Recipe hash mismatch")
-    check_recipe(recipe)
-    for entry in _data()["designs"].values():
-        if fingerprint(entry["recipe"]) == fingerprint(recipe):
-            return CategoricalPalette(tuple(entry["report"]["hex"]),QualityReport(entry["report"]))
-    report = {"screen_pass":False,"outcome":"unvalidated-recipe","approved_default":False,"recipe":recipe}
-    if validate:
-        from .design_categorical import validate_categorical
-        report = validate_categorical(recipe)
-        if not report["screen_pass"]:
-            raise QualityError("Imported Clearer recipe fails its numerical/aesthetic profile",report)
-    return CategoricalPalette(tuple(map(to_hex,recipe["rgb"])),QualityReport(report))
+    if isinstance(n, bool) or not isinstance(n, int) or not 2 <= n <= 12:
+        raise ValueError("n must be an integer from 2 to 12")
+    if background not in ("light", "dark"):
+        raise ValueError("background must be light or dark")
+    colors = MUTED[background][:n]
+    return CategoricalPalette(colors, QualityReport(stored_report({
+        "family": "categorical", "style": "muted", "count": n, "context": "data-marks",
+        "background": list(background_rgb(background)), "hex": list(colors), "recipe": muted_recipe(background, n)})))

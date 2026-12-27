@@ -16,7 +16,6 @@ jobs:
       - run: uv sync --locked --python ${{ matrix.python }}
       - run: uv run --locked --python ${{ matrix.python }} pytest
       - run: uv run --locked --python ${{ matrix.python }} python tools/check_provenance.py
-      - run: uv run --locked --python ${{ matrix.python }} python tools/verify.py
       - run: uv build --python ${{ matrix.python }}
       - run: uv run --locked --python ${{ matrix.python }} twine check --strict dist/*
       - run: uv run --locked --python ${{ matrix.python }} python tools/check_install.py
@@ -32,11 +31,8 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --locked --all-extras --python 3.12
       - run: uv run --locked --all-extras --python 3.12 pytest
-      - run: uv run --locked --all-extras --python 3.12 python tools/verify.py --research
-      - run: uv run --locked --all-extras --python 3.12 python tools/build_adapters.py --check
-      - run: uv run --locked --all-extras --python 3.12 python tools/build_collection.py --check
-      - run: uv run --locked --all-extras --python 3.12 python tools/build_doctor.py --check
-      - run: uv run --locked --all-extras --python 3.12 python tools/build_release.py --check
+      - run: uv run --locked --all-extras --python 3.12 python tools/verify.py
+      - run: uv run --locked --all-extras --python 3.12 python tools/build_julia.py --check
       - run: uv run --locked --all-extras --python 3.12 python examples/quickstart.py --backend matplotlib
       - run: uv run --locked --all-extras --python 3.12 python examples/quickstart.py --backend plotly
       - run: uv run --locked --all-extras --python 3.12 python examples/quickstart.py --backend ultraplot

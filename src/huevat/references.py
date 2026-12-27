@@ -2,6 +2,7 @@
 
 These are comparison data, not Huevat defaults or approved gradient objects.
 """
+from copy import deepcopy
 from dataclasses import dataclass
 from functools import lru_cache
 import math
@@ -86,7 +87,7 @@ def reference(identifier):
 
 def load_profile(context="data-marks", background="light"):
     """Return an independent data-only copy of a versioned study profile."""
-    data = load_data("profiles-v1.json")
+    data = deepcopy(load_data("profiles-v1.json"))
     if not isinstance(context, str) or not isinstance(background, str) or context not in data["contexts"] or background not in data["backgrounds"]:
         raise ValueError("Choose data-marks/filled-fields and light/dark")
     return {**data, "id": f"{data['version']}/{context}/{background}",

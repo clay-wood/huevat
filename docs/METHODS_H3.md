@@ -1,5 +1,10 @@
 # H3: categorical and multi-hue construction
 
+> **Version 0.2.0:** `multihue()`, `spectral()` and the max-separation palettes were removed.
+> Files of them saved by 0.1.0 still load, and are checked at the limits below.
+> Their numerical reports are in the repository history, under `src/huevat/data` in 0.1.0.
+> This page describes 0.1.0 and is kept as a record.
+
 Version: `h3-families-v1`. Verification date: October 22, 2026.
 
 H3 adds joint categorical optimization, multi-hue sequential paths and

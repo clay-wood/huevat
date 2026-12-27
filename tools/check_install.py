@@ -20,6 +20,7 @@ SMOKE = """
 import importlib.metadata as md
 import json
 import sys
+import warnings
 import huevat as hv
 assert hv.to_hex(hv.from_hex('#0072b2')) == '#0072b2'
 assert hv.in_gamut(hv.gamut_map((.65, .4, 30)), tolerance=0)
@@ -29,50 +30,34 @@ hv.simulate((1, 0, 0), 'deutan', severity=53.1)
 assert len(hv.references()) == 13
 assert hv.to_hex(hv.reference('okabe-ito').colors(8)[0]) == '#000000'
 assert hv.load_profile('filled-fields', 'dark')['background'] == '#121212'
-gradient = hv.diverging(background='dark')
-assert gradient.report.screen_pass
-assert len(gradient.discrete(7)) == 7
-assert hv.load_recipe(gradient.to_json()).at(.25) == gradient.at(.25)
-palette = hv.categorical(8, background='dark')
-assert len(palette) == 8 and palette.report.screen_pass
-assert palette.report['style'] == 'clearer'
-assert hv.load_recipe(palette.to_json()).colors == palette.colors
-assert hv.categorical(6, style='max-separation').report.screen_pass
-for factory in (hv.multihue, hv.spectral):
-    gradient = factory(background='dark')
-    assert gradient.report.screen_pass
-    assert hv.load_recipe(gradient.to_json()).at(.25) == gradient.at(.25)
-    assert gradient.reversed().at(.25) == gradient.at(.75)
-import huevat.adapters.matplotlib
-import huevat.adapters.plotly
-import huevat.adapters.ultraplot
-from huevat import doctor
-assert doctor.__all__
-assert len(hv.gradient_names()) == 18
-assert hv.__version__ == md.version('huevat')
-assert len(hv.design_ids()) == 94
-assert len(hv.design_ids(role='default')) == 30
-for identifier in hv.design_ids():
-    design = hv.get_design(identifier)
-    loaded = hv.load_export(hv.export(design)).design
-    if isinstance(design, hv.Gradient):
-        assert loaded.at(.37) == design.at(.37)
-    else:
-        assert loaded.colors == design.colors
-assert hv.load_export(hv.export(hv.diverging(), n=7)).design.colors == hv.diverging().discrete(7).colors
-assert hv.nearby_counts(hv.diverging(), 8)[:2] == (7, 9)
-assert hv.diverging().discrete().colors[4] == hv.to_hex(hv.diverging().at(.5))
-assert hv.gradient('balance_d_r').at(.25) == hv.gradient('balance',background='dark').at(.75)
-assert hv.export(hv.categorical(4), format='csv').text.startswith('index,label,position,hex,r,g,b')
-assert hv.gradient_info('highland')['orientation'] == 'elevation-lightens'
+warnings.simplefilter('ignore')
+for source in (hv.sequential(), hv.diverging(background='dark'), hv.gradient('aurora')):
+    assert source.report.screen_pass
+    assert source.reversed().at(.25) == source.at(.75)
+    assert hv.load(hv.export(source)).at(.37) == source.at(.37)
+    nine = source.discrete()
+    assert len(nine) == 9 and nine.colors[4] == hv.to_hex(source.at(.5))
+    assert hv.load(hv.export(nine)).colors == nine.colors
+for background in ('light', 'dark'):
+    palette = hv.categorical(8, background=background)
+    assert palette.report.screen_pass and palette.report['style'] == 'muted'
+    assert hv.load(hv.export(palette)).colors == palette.colors
+assert hv.categorical(8).colors == hv.categorical(12).colors[:8]
+assert not hasattr(hv, 'multihue') and not hasattr(hv, 'spectral')
+assert len(hv.gradient_names()) == 31
 for name in hv.gradient_names():
     for background in ('light', 'dark'):
         gradient = hv.gradient(name, background=background)
-        assert gradient.report.screen_pass
-        assert hv.load_recipe(gradient.to_recipe()).at(.3) == gradient.at(.3)
-        assert hv.known_counts(gradient)
+        assert hv.load(hv.export(gradient)).at(.3) == gradient.at(.3)
+assert hv.gradient('balance_d_r').at(.25) == hv.gradient('balance', background='dark').at(.75)
+assert hv.export(hv.categorical(4), 'csv').startswith('index,label,position,hex,r,g,b')
+import huevat.adapters.matplotlib
+import huevat.adapters.plotly
+import huevat.adapters.ultraplot
+import huevat.adapters.julia
+assert hv.__version__ == md.version('huevat')
 try:
-    hv.optimized_discrete(hv.sequential(), 10000)
+    hv.sequential().discrete(10000)
 except hv.ConstraintConflictError:
     pass
 else:
@@ -119,21 +104,22 @@ def main():
         assert set(metadata.get_all("Provides-Extra", [])) == {"design", "research", "matplotlib", "plotly", "ultraplot"}
         for filename in ("__init__.py", "space.py", "vision.py"):
             assert f"huevat/{filename}" in names
-        for filename in ("library.py", "exports.py", "_prepared.py"):
+        for filename in ("uniform.py", "designer.py", "checker.py", "saving.py", "catalog.py"):
             assert f"huevat/{filename}" in names
-        for filename in ("matplotlib.py", "plotly.py", "ultraplot.py"):
+        for filename in ("matplotlib.py", "plotly.py", "ultraplot.py", "julia.py"):
             assert f"huevat/adapters/{filename}" in names
-        for filename in ("__init__.py", "_backends.py", "_audit.py", "_search.py"):
-            assert f"huevat/doctor/{filename}" in names
-        for filename in ("references-v1.json", "profiles-v1.json", "machado-v1.json", "manifest-v1.json", "ordered-v1.json", "families-v1.json", "categorical-v2.json", "collection-v1.json", "release-v1.json"):
+        assert not any(n.startswith("huevat/doctor/") for n in names)
+        for filename in ("references-v1.json", "profiles-v1.json", "machado-v1.json", "maps.json"):
             assert f"huevat/data/{filename}" in names
+        for filename in ("families.py", "design_h3.py", "design_categorical.py", "data/ordered.json", "data/categorical.json"):
+            assert f"huevat/{filename}" not in names
         for license_name in ("LICENSE", "sketchplot-MIT.txt", "colorspacious-MIT.txt"):
             assert any(n.endswith('/' + license_name) for n in names), license_name
         assert not any(any(part in n.lower() for part in
                            ('renderer', 'playwright', '.venv', 'sketchplot/')) or n.endswith('.js') for n in names)
     with tarfile.open(sdist) as archive:
         names = archive.getnames()
-        allowed_tests={'test_space.py','test_core.py','test_release.py','test_doctor.py'}
+        allowed_tests={p.name for p in (ROOT/'tests').glob('test_*.py')}
         assert all(Path(n).name in allowed_tests for n in names if '/tests/' in n and n.endswith('.py'))
         assert not any('/research/' in n or '/artifacts/' in n or '/tools/' in n or n.endswith('/uv.lock') for n in names)
         assert not any(n.endswith(('/MIGRATION.md', '/MAINTENANCE.md', '/TECHNICAL_STATUS.md',
@@ -143,7 +129,7 @@ def main():
         for required in ("pyproject.toml", "docs/extraction.json",
                          "tests/test_space.py", "examples/quickstart.py",
                          "docs/QUICKSTART.md", "examples/README.md", "examples/gallery.py",
-                         "docs/images/palettes.png", "docs/images/gradients.png"):
+                         "docs/images/palettes.png", "docs/images/maps-everyday.png"):
             assert any(n.endswith('/' + required) for n in names), required
     uv = shutil.which("uv")
     if uv is None:

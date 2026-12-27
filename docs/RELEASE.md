@@ -1,9 +1,6 @@
 # Releasing Huevat
 
-Huevat 0.1.0 includes the supported palette, gradient, adapter, sampling,
-export and figure-doctor interfaces. All eighteen named gradients are supported.
-Saved recipe IDs, numerical profiles and audit measurements remain unchanged.
-Support status is distinct from the scope of a numerical or human assessment.
+The version in development is 0.2.0. The latest published version is 0.1.0.
 
 Maintainer: **Clay Wood** — **clayewood@gmail.com**.
 
@@ -85,7 +82,7 @@ the version rather than replacing an index file.
 ```sh
 uv sync --locked --all-extras
 uv run --locked --all-extras pytest
-uv run --locked --all-extras python tools/verify.py --research
+uv run --locked --all-extras python tools/verify.py
 uv build
 uv run --locked twine check --strict dist/*
 uv run --locked python tools/check_install.py --test-sdist

@@ -24,12 +24,13 @@ import huevat as hv
 extra = sys.argv[1]
 assert 'site-packages' in hv.__file__, hv.__file__
 assert hv.__version__ == md.version('huevat')
+import warnings
+warnings.simplefilter('ignore')
 g = hv.diverging()
 p = g.discrete()
 assert len(p) == 9 and p.colors[4] == hv.to_hex(g.at(.5))
-assert len(hv.gradient_names()) == 18
-assert len(hv.design_ids(role='collection')) == 36
-assert hv.load_export(hv.export(g, n=9)).design.colors == p.colors
+assert len(hv.gradient_names()) == 31
+assert hv.load(hv.export(p)).colors == p.colors
 allowed = {
  'design': {'numpy','scipy','colorspacious'},
  'research': {'numpy','scipy','colorspacious','matplotlib','colorcet'},
@@ -40,14 +41,15 @@ allowed = {
 for module in {'numpy','scipy','colorspacious','matplotlib','colorcet','plotly','ultraplot'} - allowed:
  assert importlib.util.find_spec(module) is None, ('unrequested dependency', module)
 if extra == 'design':
- selected = hv.optimized_discrete(g, 8, max_seconds=30)
+ selected = g.discrete(8, optimize=True, max_seconds=30)
  assert len(selected) == 8 and selected.report.screen_pass
+ made = hv.design('sequential', '#8c2d04', lightness=(20, 90))
+ assert made.evidence.passed and hv.check(hv.cyclic()).passed
 elif extra == 'research':
  from huevat.evaluation import evaluate
- from huevat.design import validate_gradient
  result = evaluate([g.at(i/64) for i in range(65)], 'diverging')
  assert len(result['conditions']) == 8
- assert validate_gradient(g)['screen_pass']
+ assert hv.check(g)['verdict'] == 'warns'
 elif extra in ('matplotlib','ultraplot'):
  import matplotlib
  matplotlib.use('Agg')

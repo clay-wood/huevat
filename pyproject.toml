@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "huevat"
 dynamic = ["version"]
-description = "Screened scientific palettes, gradients and coordinated figure styles"
+description = "Colormaps with even perceptual steps for scientific figures, and the checks behind them"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"

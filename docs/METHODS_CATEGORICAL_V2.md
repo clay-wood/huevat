@@ -1,5 +1,9 @@
 # H3 categorical revision: Clearer
 
+> **Version 0.2.0:** Clearer was removed and [Muted](METHODS_MUTED.md) replaces it.
+> Files of Clearer palettes saved by 0.1.0 still load, and are checked at the limits below.
+> This page describes 0.1.0 and is kept as a record.
+
 October 22, 2026. Algorithm/resource version: `h3-categorical-v2`.
 
 The user selected **Clearer** after reviewing Balanced, Softer and Clearer

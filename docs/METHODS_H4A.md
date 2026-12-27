@@ -1,10 +1,14 @@
 # H4a: plotting adapters and optimized discrete sampling
 
+> **Version 0.2.0:** `optimized_discrete` became `gradient.discrete(n, optimize=True)`,
+> and `known_counts` and `nearby_counts` were removed.
+> This page describes 0.1.0 and is kept as a record.
+
 Implemented October 23, 2026. The existing H0–H3 numerical implementations,
 prepared designs and uniform `.discrete(n)` behavior remain frozen. This pass
 adds explicit sampling and optional plotting adapters. Expanded gradients and
-figure doctor are described in [collection methods](METHODS_H4B.md) and the
-[figure doctor guide](FIGURE_DOCTOR.md).
+figure doctor are described in the 0.1.0 collection methods and
+figure doctor guide, which are in the Git history.
 
 The October 25 README/gallery revision uses the default `g.discrete()`
 nine-color selection. Its central physical bin is −0.1 to +0.1, including zero
@@ -201,7 +205,7 @@ error bounds or a fresh H1 approval of the rendered figure. Reports explicitly
 set `adapter_profile_revalidated=False`. Mutating a scale or colormap invalidates
 its evidence. Discrete adapters preserve the exact exported hex colors.
 
-The [offline gallery](../research/adapters-v1/index.html) contains native figures,
+The offline gallery (`research/adapters-v1` in the 0.1.0 history) contains native figures,
 a local interactive Plotly example, selected positions, errors, source hashes
 and locked backend versions. `tools/build_adapters.py --check` reaudits retained
 recipes and native exports, checks source/gallery hashes and renders backend

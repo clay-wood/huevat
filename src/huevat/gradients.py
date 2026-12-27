@@ -1,13 +1,11 @@
 """Immutable cubic Oklab gradients and lightweight, validated sampling."""
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 import hashlib
 import json
 import math
-from functools import lru_cache
 from types import MappingProxyType
 
-from ._data import load_data
 from .space import from_hex, in_gamut, oklab_to_srgb, srgb_to_oklab, distance, to_hex
 
 
@@ -78,9 +76,15 @@ class Palette(Sequence):
     """Immutable exported hex colors, with the count-specific report."""
     colors: tuple
     report: QualityReport
+    labels: tuple = field(default=None, kw_only=True)
 
     def __post_init__(self):
         object.__setattr__(self, "colors", tuple(self.colors))
+        if self.labels is not None:
+            labels = self.labels
+            if not isinstance(labels, (tuple, list)) or len(labels) != len(self.colors) or any(not isinstance(v, str) for v in labels) or len(set(labels)) != len(labels):
+                raise ValueError("Supply one unique string label per palette color")
+            object.__setattr__(self, "labels", tuple(labels))
         for color in self.colors:
             from_hex(color)
         if not isinstance(self.report, QualityReport):
@@ -95,6 +99,17 @@ class Palette(Sequence):
     @property
     def rgb(self):
         return tuple(map(from_hex, self.colors))
+
+    def labeled(self, labels):
+        """Return a copy with one label per color. Labels are kept by ``huevat.save``."""
+        return replace(self, labels=labels)
+
+    @property
+    def color_map(self):
+        """Read-only mapping from label to color."""
+        if self.labels is None:
+            raise ValueError("Give the palette labels first, with palette.labeled([...])")
+        return MappingProxyType(dict(zip(self.labels, self.colors)))
 
     def __repr__(self):
         return f"Palette({self.colors!r}, screen_pass={self.report.screen_pass})"
@@ -117,17 +132,6 @@ def background_rgb(value):
     if not in_gamut(result, tolerance=0):
         raise ValueError("Background RGB must be in [0, 1]")
     return result
-
-
-def _request_options(context, seed, max_seconds, starts):
-    if context not in ("data-marks", "filled-fields"):
-        raise ValueError("Context must be data-marks or filled-fields")
-    if isinstance(seed, bool) or not isinstance(seed, int) or not 0 <= seed < 2**32:
-        raise ValueError("seed must be an integer in [0, 2**32)")
-    if _finite(max_seconds, "max_seconds") <= 0:
-        raise ValueError("max_seconds must be positive")
-    if isinstance(starts, bool) or not isinstance(starts, int) or not 1 <= starts <= 32:
-        raise ValueError("starts must be an integer in [1, 32]")
 
 
 def _polynomial(coefficients, u):
@@ -186,7 +190,7 @@ class Gradient:
         return tuple(min(1., max(0., v)) for v in rgb)
 
     def reversed(self):
-        return Gradient(self._recipe, self._report, self._discrete_records, not self._reverse)
+        return type(self)(self._recipe, self._report, self._discrete_records, not self._reverse)
 
     @property
     def report(self):
@@ -206,126 +210,157 @@ class Gradient:
                     condition["cam02_arms"].reverse()
         return QualityReport(data)
 
-    def discrete(self, n=9, *, context=None):
-        """Validate n endpoint-inclusive bins (nine by default, including neutral)."""
-        if isinstance(n, bool) or not isinstance(n, int) or n < 2:
-            raise ValueError("n must be an integer of at least two")
+    @property
+    def _arms(self):
+        return "diverging" if self.family in ("diverging", "spectral") else "sequential"
+
+    def _judge(self, report):
+        """Decide whether a screened selection of this gradient's colors is accepted."""
+        return report
+
+    def discrete(self, n=9, *, context=None, optimize=False, grid=257, max_seconds=10.):
+        """Select n separate colors, including both ends, and check them.
+
+        Colors are evenly spaced along the gradient. Nine includes the neutral
+        center of a diverging gradient. ``optimize=True`` instead searches ``grid``
+        positions for the best separated colors, which needs ``huevat[design]``.
+        """
+        if not isinstance(optimize, bool):
+            raise ValueError("optimize must be boolean")
         context = self._recipe["context"] if context is None else context
-        if context not in ("filled-fields", "data-marks"):
-            raise ValueError("Context must be filled-fields or data-marks")
-        from ._discrete import screen_discrete
-        key = f"{context}/{n}"
-        minimum = .04 if context == "filled-fields" else .08
-        bound = _arc_bound(self._recipe["segments"])
-        if (n-1)*minimum > bound + 1e-12:
-            report = {"outcome": "constraint-conflict", "screen_pass": False,
-                      "scope": "this fixed gradient and floating-point adjacent-bin requirement",
-                      "requested_count": n, "required_total_distance": (n-1)*minimum,
-                      "path_length_upper_bound": bound, "minimum_adjacent_distance": minimum}
-            raise ConstraintConflictError(f"{n} bins require at least {(n-1)*minimum:.3g} Oklab path length; this path's upper bound is {bound:.3g}. Reduce n.", report)
+        _count_fits(self, n, context)
+        if optimize:
+            from ._sampling_design import optimize as search
+            return search(self, n, context, grid, max_seconds)
         canonical = self.reversed() if self._reverse else self
-        rgb = tuple(self.at(i/(n-1)) for i in range(n))
-        if self._reverse:
-            rgb = rgb[::-1]
-        stored = self._discrete_records.get(key)
-        if stored is not None and stored["hex"] == tuple(map(to_hex, rgb)):
-            result = _thaw(stored)
+        rgb = tuple(canonical.at(i/(n-1)) for i in range(n))
+        stored = self._discrete_records.get(f"{context}/{n}")
+        if stored is not None:          # screened when the gradient was built
+            result = dict(_thaw(stored), screen_pass=True, count=n, context=context, background=self.background,
+                          hex=list(map(to_hex, rgb)))
         else:
-            result = screen_discrete(rgb, canonical.at(.5), self.family, self.background, context)
+            from ._discrete import screen_discrete
+            result = screen_discrete(rgb, canonical.at(.5), self._arms, self.background, context)
+        result = self._judge(result)
         if not result["screen_pass"]:
             failures = sorted({item["name"] for item in result["checks"] if not item["passed"]})
             raise QualityError(f"{n} bins fail {context}: {', '.join(failures[:5])}. Reduce n or select another path/context.", result)
-        values = tuple(result["hex"])
         if self._reverse:
-            values = values[::-1]
-            for measurement in result["measurements"].values():
+            result["hex"] = result["hex"][::-1]
+            for measurement in result.get("measurements", {}).values():
                 if "closest_pair" in measurement:
                     measurement["closest_pair"] = sorted(n-1-i for i in measurement["closest_pair"])
-        result["hex"] = list(values)
-        result["reversed"] = self._reverse
-        return Palette(values, QualityReport(result))
+        result.update(family=self.family, reversed=self._reverse)
+        return SampledPalette(result["hex"], QualityReport(result), tuple(i/(n-1) for i in range(n)), self.to_recipe())
 
     def to_recipe(self):
         recipe = _thaw(self._recipe)
         recipe["reversed"] = self._reverse
-        return {"recipe": recipe, "sha256": fingerprint(recipe),
-                "evidence": self._report.to_dict()}
+        return {"recipe": recipe, "sha256": fingerprint(recipe)}
 
     def to_json(self):
-        return json.dumps(self.to_recipe(), sort_keys=True, indent=2, allow_nan=False)
+        """The text that ``huevat.save`` writes and ``huevat.load`` reads."""
+        from .saving import export
+        return export(self)
 
 
-@lru_cache(maxsize=1)
-def _ordered_data():
-    return load_data("ordered-v1.json")
+def _count_fits(gradient, n, context):
+    if isinstance(n, bool) or not isinstance(n, int) or n < 2:
+        raise ValueError("n must be an integer of at least two")
+    if context not in ("filled-fields", "data-marks"):
+        raise ValueError("Context must be filled-fields or data-marks")
+    minimum = .04 if context == "filled-fields" else .08
+    bound = _arc_bound(gradient._recipe["segments"])
+    if (n-1)*minimum > bound + 1e-12:
+        report = {"outcome": "constraint-conflict", "screen_pass": False,
+                  "scope": "this fixed gradient and floating-point adjacent-bin requirement",
+                  "requested_count": n, "required_total_distance": (n-1)*minimum,
+                  "path_length_upper_bound": bound, "minimum_adjacent_distance": minimum}
+        raise ConstraintConflictError(f"{n} bins require at least {(n-1)*minimum:.3g} Oklab path length; this path's upper bound is {bound:.3g}. Reduce n.", report)
 
 
-def _prepared(family, background):
-    data = _ordered_data()
-    entry = data["designs"][f"{family}/{background}"]
-    return Gradient(entry["recipe"], QualityReport(entry["report"]), entry["discrete"], entry["reversed"])
+@dataclass(frozen=True, repr=False)
+class SampledPalette(Palette):
+    """Colors picked from a gradient, with their positions and the gradient's recipe."""
+    positions: tuple
+    source: dict
+
+    def __post_init__(self):
+        super().__post_init__()
+        object.__setattr__(self, "positions", tuple(self.positions))
+        object.__setattr__(self, "source", _freeze({k: v for k, v in _thaw(self.source).items() if k != "evidence"}))
+        positions = self.positions
+        if len(positions) != len(self.colors) or not 2 <= len(positions) <= 1025:
+            raise ValueError("Supply between 2 and 1025 sample positions, one per color")
+        for t in positions:
+            _finite(t, "position")
+        if positions[0] < 0 or positions[-1] > 1 or any(a >= b for a, b in zip(positions, positions[1:])):
+            raise ValueError("Positions must strictly increase within 0 to 1")
+
+    def to_recipe(self):
+        recipe = {"schema_version": 1, "algorithm_version": "h4-sampling-v1", "family": "sampled",
+                  "source": _thaw(self.source), "positions": list(self.positions), "context": self.report["context"]}
+        return {"recipe": recipe, "sha256": fingerprint(recipe)}
+
+    def to_json(self):
+        from .saving import export
+        return export(self)
+
+    def reversed(self):
+        source = _thaw(self.source)
+        source["recipe"]["reversed"] = not source["recipe"].get("reversed", False)
+        source["sha256"] = fingerprint(source["recipe"])
+        positions = tuple(1-t for t in self.positions[::-1])
+        report = self.report.to_dict()
+        report.update(hex=list(self.colors[::-1]), positions=list(positions), reversed=not report.get("reversed", False))
+        for item in report.get("checks", []):       # arm 0 is the low side
+            name = item["name"]
+            item["name"] = name.replace("order_arm_0", "order_arm_1") if "order_arm_0" in name else name.replace("order_arm_1", "order_arm_0")
+        for measurement in report.get("measurements", {}).values():
+            if "closest_pair" in measurement:
+                measurement["closest_pair"] = sorted(len(self)-1-i for i in measurement["closest_pair"])
+        return SampledPalette(self.colors[::-1], QualityReport(report), positions, source,
+                              labels=None if self.labels is None else self.labels[::-1])
 
 
-def sequential(color="#0072b2", *, background="light", context="filled-fields", seed=4402, max_seconds=20., starts=8):
-    """Construct a passing single-hue path; standard lookup uses prepared data."""
-    from_hex(color)
-    background_rgb(background)
-    _request_options(context, seed, max_seconds, starts)
-    if color.lower() == "#0072b2" and background in ("light", "dark") and context == "filled-fields" and seed == 4402 and max_seconds == 20. and starts == 8:
-        return _prepared("sequential", background)
-    from .design import generate
-    return generate("sequential", (color,), background=background, context=context, seed=seed, max_seconds=max_seconds, starts=starts)
+class ColorVisionWarning(UserWarning):
+    """A map passed for normal vision but missed simulated color-vision checks."""
 
 
-def diverging(colors=("#0072b2", "#d55e00"), *, background="light", context="filled-fields", seed=4402, max_seconds=20., starts=8):
-    """Construct two balanced arms with one shared Cartesian neutral center."""
-    if not isinstance(colors, (tuple, list)) or len(colors) != 2:
-        raise ValueError("colors must contain two preferred #rrggbb values")
-    for value in colors:
-        from_hex(value)
-    background_rgb(background)
-    _request_options(context, seed, max_seconds, starts)
-    if tuple(c.lower() for c in colors) == ("#0072b2", "#d55e00") and background in ("light", "dark") and context == "filled-fields" and seed == 4402 and max_seconds == 20. and starts == 8:
-        return _prepared("diverging", background)
-    from .design import generate
-    return generate("diverging", tuple(colors), background=background, context=context, seed=seed, max_seconds=max_seconds, starts=starts)
+def split_misses(checks):
+    """Failed checks for normal vision, and those only under simulated deficiency."""
+    failed = [c for c in checks if not c["passed"]]
+    return [c for c in failed if c["condition"] == "normal"], [c for c in failed if c["condition"] != "normal"]
 
 
-def load_recipe(value, *, validate=True):
-    """Read a data-only recipe; unknown recipes require revalidation by default."""
-    if not isinstance(validate, bool):
-        raise ValueError("validate must be boolean")
-    if isinstance(value, str):
-        try:
-            value = json.loads(value)
-        except (ValueError, TypeError):
-            raise ValueError("Invalid recipe JSON") from None
-    if not isinstance(value, dict) or set(value) != {"recipe", "sha256", "evidence"}:
-        raise ValueError("Expected a Huevat recipe envelope")
-    recipe = value["recipe"]
-    try:
-        matches = fingerprint(recipe) == value["sha256"]
-    except (TypeError, ValueError):
-        raise ValueError("Recipe must contain finite JSON data") from None
-    if not matches:
-        raise ValueError("Recipe hash mismatch")
-    from ._certify import check_structure, certify
-    check_structure(recipe)
-    reverse = recipe.get("reversed", False)
-    body = {key: item for key, item in recipe.items() if key != "reversed"}
-    data = _ordered_data()
-    for entry in data["designs"].values():
-        if fingerprint(body) == fingerprint(entry["recipe"]):
-            return Gradient(body, QualityReport(entry["report"]), entry["discrete"], reverse)
-    certificate = certify(body)
-    if not certificate["passed"]:
-        raise ValueError("Recipe failed continuous numerical certification")
-    gradient = Gradient(body, QualityReport({"screen_pass": False, "outcome": "unvalidated-recipe",
-                                            "approved_default": False, "certificate": certificate}), {}, reverse)
-    if validate:
-        from .design import validate_gradient
-        report = validate_gradient(Gradient(body, gradient._report, {}))
-        if not report["screen_pass"]:
-            raise QualityError("Imported recipe fails its stated profile", report)
-        return Gradient(body, QualityReport(report), {}, reverse)
-    return gradient
+def summarize_misses(missed):
+    """One entry per check: the conditions that miss it and the worst reading."""
+    groups = {}
+    for c in missed:
+        groups.setdefault(c["name"].rsplit("/", 1)[-1], []).append(c)
+    result = []
+    for name, items in groups.items():
+        low = items[0]["relation"] == ">="
+        readings = [c["measured"] for c in items if c["measured"] is not None]
+        result.append({"check": name, "conditions": sorted({c["condition"] for c in items}), "relation": items[0]["relation"],
+                       "threshold": items[0]["threshold"], "worst": (min if low else max)(readings) if readings else None})
+    return result
+
+
+@dataclass(frozen=True, repr=False)
+class WarningGradient(Gradient):
+    """A constant-speed gradient whose simulated color-vision misses are warnings, not failures."""
+
+    def _judge(self, report):
+        if "checks" not in report:      # stored selections already passed through here
+            return report
+        blocking, missed = split_misses(report["checks"])
+        if missed and not blocking:
+            report = dict(report, screen_pass=True, outcome="passed-with-warnings",
+                          color_vision_warnings=summarize_misses(missed), color_vision_safe=False)
+        return report
+
+
+@dataclass(frozen=True, repr=False)
+class DivergingMap(WarningGradient):
+    """A constant-speed diverging gradient."""
