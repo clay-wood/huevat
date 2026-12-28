@@ -579,8 +579,7 @@ huevat builds on the work of others:
 - even steps: CAM16-UCS, by [Li et al. (2017)](https://doi.org/10.1002/col.22131);
 - color blindness: the simulation by [Machado, Oliveira and Fernandes (2009)](https://doi.org/10.1109/TVCG.2009.113);
 - a second color space: [Oklab](https://bottosson.github.io/posts/oklab/), by Björn Ottosson;
-- color conversions from [sketchplot](https://github.com/clay-wood/sketchplot), and reference colors from
-  [Okabe and Ito](https://jfly.uni-koeln.de/color/), [ColorBrewer](https://colorbrewer2.org),
+- reference colors: [Okabe and Ito](https://jfly.uni-koeln.de/color/), [ColorBrewer](https://colorbrewer2.org),
   [Matplotlib](https://matplotlib.org) and [colorcet](https://colorcet.holoviz.org).
 
 The [sources](https://github.com/clay-wood/huevat/blob/main/docs/SOURCES.md) and

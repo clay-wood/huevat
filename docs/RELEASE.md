@@ -1,6 +1,7 @@
 # Releasing Huevat
 
-The version in development is 0.2.0. The latest published version is 0.1.0.
+The latest published version is 0.2.0, released on December 27, 2026 (America/Chicago) by
+[run 52200720136](https://github.com/clay-wood/huevat/actions/runs/52200720136).
 The Julia package has its own version, 0.1.0 at first, and is not registered yet.
 
 Maintainer: **Clay Wood** — **clayewood@gmail.com**.
@@ -63,8 +64,9 @@ running the publication jobs.
    Run it from the release commit on `main`, entering the package version.
 4. The workflow runs the runtime/scientific suites, builds the wheel and source
    archive, checks their metadata, runs the packaged tests against an installed
-   wheel, and tests every extra independently across all three operating
-   systems. Minimum declared dependency versions are tested on Python 3.10.
+   wheel, and tests every extra independently on Linux and Windows. macOS is left
+   out because a shortage of GitHub's machines blocked the 0.2.0 release twice;
+   the ordinary checks still run there. Minimum declared dependency versions are tested on Python 3.10.
 5. The workflow uploads to TestPyPI, compares both index file hashes with the
    built artifacts, and installs the TestPyPI wheel in a clean environment.
 6. Only after that verification passes does it upload the same artifacts to
@@ -102,14 +104,12 @@ read on December 27, 2026.
    package merges by itself after 3 days if every check passes. A comment on that
    pull request stops the merge unless it contains `[noblock]`.
 5. If a check fails, push a fix and comment on the new commit in the same way.
-6. After the merge, tag the registered commit and push the tag:
+6. After the merge, TagBot (`.github/workflows/TagBot.yml`) tags the registered commit, as in
+   `Huevat-v0.1.0`, and makes a GitHub release. It needs **Read and write permissions** under
+   Settings > Actions > General > Workflow permissions. If no tag appears, run the TagBot
+   workflow by hand in GitHub Actions.
 
-   ```sh
-   git tag Huevat-v0.1.0 COMMIT
-   git push origin Huevat-v0.1.0
-   ```
-
-   Then change the install lines in `README.md` and `docs/JULIA.md` to
+   For the first registration, also change the install lines in `README.md` and `docs/JULIA.md` to
    `Pkg.add("Huevat")`.
 
 From then on, don't force-push `main`: Julia installs the registered commit's files.

@@ -1,0 +1,16 @@
+# Tags a new Julia version, such as Huevat-v0.1.0, once the General registry has it.
+name: TagBot
+on:
+  issue_comment:
+    types:
+      - created
+  workflow_dispatch:
+jobs:
+  TagBot:
+    if: github.event_name == 'workflow_dispatch' || github.actor == 'JuliaTagBot'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: JuliaRegistries/TagBot@b9a21654f9036c16c93759c70df3ddb3ed6e4286 # v1.26.3
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          subdir: julia

@@ -1,7 +1,6 @@
 {
   "schema_version": 1,
   "extracted_on": "2026-10-22",
-  "source_repository": "https://github.com/clay-wood/sketchplot",
   "source_base_commit": "84a0cb0d57cd161adffdcb17f6958b04d99033d6",
   "source_state": "Color modules and tests were untracked working-tree files, not part of the base commit.",
   "hash_encoding": "SHA-256 of bytes with CRLF normalized to LF",

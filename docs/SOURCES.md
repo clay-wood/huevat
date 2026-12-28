@@ -1,8 +1,7 @@
 # Numerical sources and attribution
 
-Extraction date: October 22, 2026. Huevat H0 is derived from the local
-`sketchplot` working tree at <https://github.com/clay-wood/sketchplot>, based on
-commit `84a0cb0d57cd161adffdcb17f6958b04d99033d6`.
+Extraction date: October 22, 2026. Huevat H0 is derived from an earlier
+local project, at commit `84a0cb0d57cd161adffdcb17f6958b04d99033d6`.
 The extracted color files were **untracked** in that checkout. The base commit
 does not identify their content. `extraction.json` records SHA-256 hashes of
 the actual source snapshot and Huevat destinations, with CRLF normalized to LF.
@@ -16,24 +15,24 @@ the current H1 hash and the unchanged original source hash.
 
 ## Extracted material and changes
 
-- `src/sketchplot/colors/space.py` to `src/huevat/space.py`: conversions,
+- `colors/space.py` to `src/huevat/space.py`: conversions,
   fixed-lightness/hue chroma reduction, hex encoding, distance, and contrast.
   Huevat adds docstrings, strict six-digit hex validation, rejection of string
   coordinate triples, finite/nonnegative gamut-tolerance validation, and
   `math.dist` for Euclidean distance. Matrix coefficients are unchanged.
-- `src/sketchplot/colors/vision.py` to `src/huevat/vision.py`: Machado
+- `colors/vision.py` to `src/huevat/vision.py`: Machado
   severity-100 matrices and display simulation. Huevat freezes the matrix
   mapping and handles unhashable condition input as a `ValueError`.
 - Numerical reference and regression cases in `tests/test_colors.py` informed
   Huevat's separate tests. Palette-specific gates and rendering tests were not
   extracted. The complete source test-file hash is recorded.
-- The sketchplot MIT license is retained in `licenses/sketchplot-MIT.txt`.
+- That project's MIT license is retained in `licenses/`.
   The colorspacious MIT notice is retained in `licenses/colorspacious-MIT.txt`
   because the source matrix transcription was checked against that project.
 
 The parser, named-color registry, generated palettes, weighted greedy search,
-browser assets, and plotting interface remain in sketchplot. Existing
-sketchplot colors are not promoted to accepted Huevat defaults.
+browser assets, and plotting interface remain in that project. Its
+colors are not promoted to accepted Huevat defaults.
 
 ## Mathematical sources and conventions
 
@@ -79,7 +78,7 @@ is used only for the optional offline example.
 ```powershell
 uv run --locked python tools/check_provenance.py
 # Optional comparison with the original source snapshot:
-uv run --locked python tools/check_provenance.py --source-root ../sketchplot
+uv run --locked python tools/check_provenance.py --source-root ../earlier-project
 ```
 
 The manifest fingerprints this extraction. If later foundation changes are
